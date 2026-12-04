@@ -1,0 +1,8 @@
+{
+  "Colors": {
+    "Target": {
+      "$type": "color",
+      "$value": "{Colors.Missing}"
+    }
+  }
+}
