@@ -1,0 +1,37 @@
+{
+  "status": 200,
+  "error": false,
+  "meta": {
+    "variableCollections": {
+      "collection-color": {
+        "id": "collection-color",
+        "name": "Color",
+        "key": "collection-key-color",
+        "modes": [
+          { "modeId": "mode-light", "name": "Light" },
+          { "modeId": "mode-dark", "name": "Dark" }
+        ],
+        "defaultModeId": "mode-light",
+        "remote": false,
+        "hiddenFromPublishing": false,
+        "variableIds": ["variable-primary"]
+      }
+    },
+    "variables": {
+      "variable-primary": {
+        "id": "variable-primary",
+        "name": "Schemes/Primary",
+        "key": "variable-key-primary",
+        "variableCollectionId": "collection-color",
+        "resolvedType": "COLOR",
+        "valuesByMode": {
+          "mode-light": { "r": 0.1, "g": 0.2, "b": 0.3, "a": 1 }
+        },
+        "remote": false,
+        "description": "",
+        "hiddenFromPublishing": false,
+        "scopes": ["ALL_SCOPES"]
+      }
+    }
+  }
+}

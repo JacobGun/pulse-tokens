@@ -4,7 +4,10 @@
   "scripts": {
     "tokens:pipeline:test": "node --test \"tools/token-pipeline/test/*.test.mjs\"",
     "tokens:pipeline:generate:candidate": "node tools/token-pipeline/src/cli.mjs generate",
-    "tokens:pipeline:check:candidate": "node tools/token-pipeline/src/cli.mjs check"
+    "tokens:pipeline:check:candidate": "node tools/token-pipeline/src/cli.mjs check",
+    "tokens:figma:test": "node --test \"tools/token-pipeline/test/figma-variables.test.mjs\"",
+    "tokens:figma:normalize:offline": "node tools/token-pipeline/src/figma/cli.mjs normalize",
+    "tokens:figma:check:offline": "node tools/token-pipeline/src/figma/cli.mjs check"
   },
   "workspaces": [
     "apps/*",
