@@ -1,0 +1,12 @@
+{
+  "Colors": {
+    "Source": {
+      "$type": "color",
+      "$value": "#336699"
+    },
+    "Alias": {
+      "$type": "color",
+      "$value": "{Colors.Source}"
+    }
+  }
+}

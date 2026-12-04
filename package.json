@@ -1,6 +1,11 @@
 {
   "name": "pulse",
   "private": true,
+  "scripts": {
+    "tokens:pipeline:test": "node --test \"tools/token-pipeline/test/*.test.mjs\"",
+    "tokens:pipeline:generate:candidate": "node tools/token-pipeline/src/cli.mjs generate",
+    "tokens:pipeline:check:candidate": "node tools/token-pipeline/src/cli.mjs check"
+  },
   "workspaces": [
     "apps/*",
     "packages/*"

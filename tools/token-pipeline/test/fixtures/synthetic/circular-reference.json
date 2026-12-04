@@ -1,0 +1,12 @@
+{
+  "Colors": {
+    "First": {
+      "$type": "color",
+      "$value": "{Colors.Second}"
+    },
+    "Second": {
+      "$type": "color",
+      "$value": "{Colors.First}"
+    }
+  }
+}
