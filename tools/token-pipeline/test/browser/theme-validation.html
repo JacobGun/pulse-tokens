@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Pulse candidate theme validation</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; margin: 2rem; }
+      main { max-width: 70rem; margin: auto; }
+      .pass { color: #155724; }
+      .fail { color: #a00000; }
+      li { margin-block: 0.4rem; overflow-wrap: anywhere; }
+      #preview { background: var(--schemes-surface); color: var(--schemes-on-surface); padding: 1rem; border: 1px solid; }
+      #preview button { background: var(--schemes-primary); color: var(--schemes-on-primary); border: 0; padding: 0.6rem; }
+    </style>
+    <script type="module" src="./theme-validation.js"></script>
+  </head>
+  <body>
+    <main>
+      <h1>Pulse candidate theme validation</h1>
+      <p>These are isolated candidate checks, not production or accessibility approval.</p>
+      <p id="summary" role="status" data-status="running">Running checks...</p>
+      <label for="theme">Preview root theme:</label>
+      <select id="theme" disabled>
+        <option value="">Production default Light</option>
+        <option value="light">Light</option>
+        <option value="light-high-contrast">Light High Contrast</option>
+        <option value="light-medium-contrast">Light Medium Contrast</option>
+        <option value="dark">Dark</option>
+        <option value="dark-high-contrast">Dark High Contrast</option>
+        <option value="dark-medium-contrast">Dark Medium Contrast</option>
+      </select>
+      <div id="preview">
+        <p>Surface and on-surface preview</p>
+        <button type="button">Primary and on-primary preview</button>
+      </div>
+      <h2>Results</h2>
+      <ul id="results"></ul>
+      <p>Known limitations: root-only M3 mappings can be stale in nested themes;
+        <code>--schemes-Secondary</code> is an existing case-sensitive defect.
+        No production mapping is changed by this page.</p>
+    </main>
+  </body>
+</html>
