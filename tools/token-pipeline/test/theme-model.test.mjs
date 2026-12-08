@@ -28,6 +28,11 @@ function readSynthetic(name) {
   );
 }
 
+function canonicalHistoricalHash(text) {
+  const normalized = text.replace(/\r\n/g, "\n").replace(/\r/g, "\n");
+  return createHash("sha256").update(normalized, "utf8").digest("hex").toUpperCase();
+}
+
 function buildSyntheticModel(name) {
   return buildThemeModel({
     filePath: name,
@@ -39,12 +44,19 @@ function buildSyntheticModel(name) {
 }
 
 test("historical Light fixture has the approved SHA-256", () => {
-  const hash = createHash("sha256")
-    .update(fs.readFileSync(HISTORICAL_INPUT))
-    .digest("hex")
-    .toUpperCase();
+  const text = fs.readFileSync(HISTORICAL_INPUT, "utf8");
+  const hash = canonicalHistoricalHash(text);
 
   assert.equal(hash, expectedHistoricalHash);
+});
+
+test("historical hash canonicalization treats LF and CRLF content equally", () => {
+  const lfText = "first line\nsecond line\nthird line\n";
+  const crlfText = lfText.replace(/\n/g, "\r\n");
+  const loneCrText = lfText.replace(/\n/g, "\r");
+
+  assert.equal(canonicalHistoricalHash(crlfText), canonicalHistoricalHash(lfText));
+  assert.equal(canonicalHistoricalHash(loneCrText), canonicalHistoricalHash(lfText));
 });
 
 test("historical Light fixture has 309 color tokens", () => {

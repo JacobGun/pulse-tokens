@@ -1,0 +1,168 @@
+{
+  "status": 200,
+  "error": false,
+  "meta": {
+    "variableCollections": {
+      "collection-color": {
+        "id": "collection-color",
+        "name": "Color",
+        "key": "collection-key-color",
+        "modes": [
+          {
+            "modeId": "mode-light",
+            "name": "Light"
+          },
+          {
+            "modeId": "mode-dark",
+            "name": "Dark"
+          }
+        ],
+        "defaultModeId": "mode-light",
+        "remote": false,
+        "hiddenFromPublishing": false,
+        "variableIds": [
+          "variable-primary",
+          "variable-secondary",
+          "variable-primary-alias",
+          "variable-hidden",
+          "variable-hidden-alias"
+        ]
+      }
+    },
+    "variables": {
+      "variable-primary": {
+        "id": "variable-primary",
+        "name": "Schemes/Primary",
+        "key": "variable-key-primary",
+        "variableCollectionId": "collection-color",
+        "resolvedType": "COLOR",
+        "valuesByMode": {
+          "mode-light": {
+            "r": 0.1,
+            "g": 0.2,
+            "b": 0.3,
+            "a": 1
+          },
+          "mode-dark": {
+            "r": 0.7,
+            "g": 0.8,
+            "b": 0.9,
+            "a": 1
+          }
+        },
+        "remote": false,
+        "description": "Primary action color",
+        "hiddenFromPublishing": false,
+        "scopes": [
+          "FRAME_FILL",
+          "TEXT_FILL"
+        ],
+        "codeSyntax": {}
+      },
+      "variable-secondary": {
+        "id": "variable-secondary",
+        "name": "Schemes/Secondary",
+        "key": "variable-key-secondary",
+        "variableCollectionId": "collection-color",
+        "resolvedType": "COLOR",
+        "valuesByMode": {
+          "mode-light": {
+            "r": 0.25,
+            "g": 0.35,
+            "b": 0.45,
+            "a": 1
+          },
+          "mode-dark": {
+            "r": 0.55,
+            "g": 0.65,
+            "b": 0.75,
+            "a": 1
+          }
+        },
+        "remote": false,
+        "description": "",
+        "hiddenFromPublishing": false,
+        "scopes": [
+          "ALL_SCOPES"
+        ],
+        "codeSyntax": {}
+      },
+      "variable-primary-alias": {
+        "id": "variable-primary-alias",
+        "name": "Schemes/PrimaryAlias",
+        "key": "variable-key-primary-alias",
+        "variableCollectionId": "collection-color",
+        "resolvedType": "COLOR",
+        "valuesByMode": {
+          "mode-light": {
+            "type": "VARIABLE_ALIAS",
+            "id": "variable-primary"
+          },
+          "mode-dark": {
+            "type": "VARIABLE_ALIAS",
+            "id": "variable-primary"
+          }
+        },
+        "remote": false,
+        "description": "Alias retained by ID",
+        "hiddenFromPublishing": false,
+        "scopes": [
+          "FRAME_FILL"
+        ],
+        "codeSyntax": {}
+      },
+      "variable-hidden": {
+        "id": "variable-hidden",
+        "name": "Internal/Hidden",
+        "key": "variable-key-hidden",
+        "variableCollectionId": "collection-color",
+        "resolvedType": "COLOR",
+        "valuesByMode": {
+          "mode-light": {
+            "r": 0.2,
+            "g": 0.2,
+            "b": 0.2,
+            "a": 1
+          },
+          "mode-dark": {
+            "r": 0.8,
+            "g": 0.8,
+            "b": 0.8,
+            "a": 1
+          }
+        },
+        "remote": false,
+        "description": "Hidden metadata is preserved",
+        "hiddenFromPublishing": true,
+        "scopes": [
+          "ALL_SCOPES"
+        ],
+        "codeSyntax": {}
+      },
+      "variable-hidden-alias": {
+        "id": "variable-hidden-alias",
+        "name": "Internal/HiddenAlias",
+        "key": "variable-key-hidden-alias",
+        "variableCollectionId": "collection-color",
+        "resolvedType": "COLOR",
+        "valuesByMode": {
+          "mode-light": {
+            "type": "VARIABLE_ALIAS",
+            "id": "variable-hidden"
+          },
+          "mode-dark": {
+            "type": "VARIABLE_ALIAS",
+            "id": "variable-hidden"
+          }
+        },
+        "remote": false,
+        "description": "",
+        "hiddenFromPublishing": false,
+        "scopes": [
+          "ALL_SCOPES"
+        ],
+        "codeSyntax": {}
+      }
+    }
+  }
+}

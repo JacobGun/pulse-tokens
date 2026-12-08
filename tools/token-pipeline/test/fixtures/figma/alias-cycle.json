@@ -1,0 +1,65 @@
+{
+  "status": 200,
+  "error": false,
+  "meta": {
+    "variableCollections": {
+      "collection-color": {
+        "id": "collection-color",
+        "name": "Color",
+        "key": "collection-key-color",
+        "modes": [
+          { "modeId": "mode-light", "name": "Light" },
+          { "modeId": "mode-dark", "name": "Dark" }
+        ],
+        "defaultModeId": "mode-light",
+        "remote": false,
+        "hiddenFromPublishing": false,
+        "variableIds": ["variable-first", "variable-second"]
+      }
+    },
+    "variables": {
+      "variable-first": {
+        "id": "variable-first",
+        "name": "Schemes/First",
+        "key": "variable-key-first",
+        "variableCollectionId": "collection-color",
+        "resolvedType": "COLOR",
+        "valuesByMode": {
+          "mode-light": {
+            "type": "VARIABLE_ALIAS",
+            "id": "variable-second"
+          },
+          "mode-dark": {
+            "type": "VARIABLE_ALIAS",
+            "id": "variable-second"
+          }
+        },
+        "remote": false,
+        "description": "",
+        "hiddenFromPublishing": false,
+        "scopes": ["ALL_SCOPES"]
+      },
+      "variable-second": {
+        "id": "variable-second",
+        "name": "Schemes/Second",
+        "key": "variable-key-second",
+        "variableCollectionId": "collection-color",
+        "resolvedType": "COLOR",
+        "valuesByMode": {
+          "mode-light": {
+            "type": "VARIABLE_ALIAS",
+            "id": "variable-first"
+          },
+          "mode-dark": {
+            "type": "VARIABLE_ALIAS",
+            "id": "variable-first"
+          }
+        },
+        "remote": false,
+        "description": "",
+        "hiddenFromPublishing": false,
+        "scopes": ["ALL_SCOPES"]
+      }
+    }
+  }
+}

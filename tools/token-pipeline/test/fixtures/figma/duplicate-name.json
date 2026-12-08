@@ -1,0 +1,53 @@
+{
+  "status": 200,
+  "error": false,
+  "meta": {
+    "variableCollections": {
+      "collection-color": {
+        "id": "collection-color",
+        "name": "Color",
+        "key": "collection-key-color",
+        "modes": [
+          { "modeId": "mode-light", "name": "Light" },
+          { "modeId": "mode-dark", "name": "Dark" }
+        ],
+        "defaultModeId": "mode-light",
+        "remote": false,
+        "hiddenFromPublishing": false,
+        "variableIds": ["variable-first", "variable-second"]
+      }
+    },
+    "variables": {
+      "variable-first": {
+        "id": "variable-first",
+        "name": "Schemes/Primary",
+        "key": "variable-key-first",
+        "variableCollectionId": "collection-color",
+        "resolvedType": "COLOR",
+        "valuesByMode": {
+          "mode-light": { "r": 0.1, "g": 0.2, "b": 0.3, "a": 1 },
+          "mode-dark": { "r": 0.7, "g": 0.8, "b": 0.9, "a": 1 }
+        },
+        "remote": false,
+        "description": "",
+        "hiddenFromPublishing": false,
+        "scopes": ["ALL_SCOPES"]
+      },
+      "variable-second": {
+        "id": "variable-second",
+        "name": "Schemes/Primary",
+        "key": "variable-key-second",
+        "variableCollectionId": "collection-color",
+        "resolvedType": "COLOR",
+        "valuesByMode": {
+          "mode-light": { "r": 0.2, "g": 0.3, "b": 0.4, "a": 1 },
+          "mode-dark": { "r": 0.6, "g": 0.7, "b": 0.8, "a": 1 }
+        },
+        "remote": false,
+        "description": "",
+        "hiddenFromPublishing": false,
+        "scopes": ["ALL_SCOPES"]
+      }
+    }
+  }
+}
