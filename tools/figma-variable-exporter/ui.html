@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Pulse Variables Exporter</title>
+  <style>
+    body {
+      margin: 16px;
+      font: 13px/1.5 system-ui, sans-serif;
+      background: var(--figma-color-bg, white);
+      color: var(--figma-color-text, black);
+    }
+    #error { color: var(--figma-color-text-danger, #a21b1b); overflow-wrap: anywhere; }
+  </style>
+</head>
+<body>
+  <button id="export" type="button">Export variables</button>
+  <button id="download" type="button" disabled>Download JSON</button>
+  <p id="status" role="status">Export local variables from this file.</p>
+  <p id="error" role="alert"></p>
+  <script>
+    const exportButton = document.getElementById("export");
+    const downloadButton = document.getElementById("download");
+    const status = document.getElementById("status");
+    const error = document.getElementById("error");
+    const stallDelay = 30000;
+    let requestId = 0;
+    let state = "idle";
+    let watchdog;
+    let json;
+
+    function watchForStall() {
+      clearTimeout(watchdog);
+      watchdog = setTimeout(() => {
+        if (state !== "running") return;
+        state = "stalled";
+        status.textContent = "Export stalled: no progress received for 30 seconds.";
+        error.textContent = "The request may still be running; it has not been cancelled. Close and reopen the plugin to retry.";
+      }, stallDelay);
+    }
+
+    exportButton.addEventListener("click", () => {
+      if (state === "running" || state === "stalled" || state === "failed") return;
+      state = "running";
+      requestId += 1;
+      json = undefined;
+      exportButton.disabled = true;
+      downloadButton.disabled = true;
+      status.textContent = "Reading variables...";
+      error.textContent = "";
+      watchForStall();
+      parent.postMessage({ pluginMessage: { type: "export-variables", requestId } }, "*");
+    });
+
+    window.addEventListener("message", (event) => {
+      const message = event.data?.pluginMessage;
+      if (state !== "running" || message?.requestId !== requestId) return;
+      if (message.type === "export-progress") {
+        const countIsValid = Number.isSafeInteger(message.completed) &&
+          Number.isSafeInteger(message.total) &&
+          message.completed >= 0 && message.total >= message.completed;
+        if (message.phase === "reading-local") {
+          status.textContent = "Reading local collections and variables...";
+        } else if (message.phase === "processing-local" && countIsValid) {
+          status.textContent = `Processing local variables: ${message.completed} / ${message.total}.`;
+        } else if (message.phase === "resolving-remote" && countIsValid) {
+          status.textContent = `Resolving remote dependencies: ${message.completed} processed, ${message.total} discovered.`;
+        } else if (message.phase === "preparing-json") {
+          status.textContent = "Preparing JSON...";
+        } else {
+          return;
+        }
+        watchForStall();
+      } else if (
+        message.type === "export-ready" &&
+        typeof message.json === "string" &&
+        Number.isSafeInteger(message.collectionCount) && message.collectionCount >= 0 &&
+        Number.isSafeInteger(message.variableCount) && message.variableCount >= 0 &&
+        Number.isSafeInteger(message.dependencyCount) && message.dependencyCount >= 0 &&
+        message.dependencyCount <= message.variableCount
+      ) {
+        clearTimeout(watchdog);
+        state = "complete";
+        json = message.json;
+        const dependencies = message.dependencyCount
+          ? ` (${message.dependencyCount} alias dependencies included)`
+          : "";
+        status.textContent = `Export complete. Collections: ${message.collectionCount}. Variables: ${message.variableCount}${dependencies}.`;
+        downloadButton.disabled = false;
+        exportButton.disabled = false;
+      } else if (message.type === "export-error" && typeof message.message === "string" && message.message.length > 0) {
+        clearTimeout(watchdog);
+        state = "failed";
+        status.textContent = "Export failed.";
+        error.textContent = `${message.message} Close and reopen the plugin to retry.`;
+      }
+    });
+
+    downloadButton.addEventListener("click", () => {
+      if (state !== "complete") return;
+      const url = URL.createObjectURL(new Blob([json], { type: "application/json" }));
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "pulse-variables.json";
+      document.body.append(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    });
+  </script>
+</body>
+</html>
