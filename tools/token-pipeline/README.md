@@ -53,3 +53,28 @@ file in this form:
 The collection and mode IDs in a real export must also match the existing
 explicit exporter validation configuration. Missing mappings, missing values
 or targets, cycles, incompatible types, and name collisions stop generation.
+
+## Production CSS compatibility
+
+The offline production contract test compares the package name, version and
+exports, ordered entry imports, selectors, and ordered declarations with
+`test/fixtures/production-css-contract.json`. The fixture captures the current
+CSS as lines so that its values and selectors are reviewable. The test
+normalizes line endings but preserves property and reference case. It rejects
+duplicate properties across the imported stylesheets, unknown CSS syntax, and
+additional imports, including generated candidates, shape, and typography.
+
+Run the test directly with:
+
+```powershell
+node --test tools/token-pipeline/test/production-css-contract.test.mjs
+```
+
+The existing pipeline test command also includes it. Tests never update the
+fixture. Changes to the public contract require a separately reviewed change
+to the snapshot and tests; the version is intentionally pinned as part of this
+baseline. The strict parser covers the current CSS subset, not arbitrary CSS.
+
+The fixture intentionally records `var(--schemes-Secondary)`. This is an
+existing case-sensitive mapping defect, not approved behavior; correcting it
+requires a separate reviewed compatibility change.
