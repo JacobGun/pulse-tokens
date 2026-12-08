@@ -78,3 +78,29 @@ baseline. The strict parser covers the current CSS subset, not arbitrary CSS.
 The fixture intentionally records `var(--schemes-Secondary)`. This is an
 existing case-sensitive mapping defect, not approved behavior; correcting it
 requires a separate reviewed compatibility change.
+
+## Browser theme validation
+
+The standalone browser fixture loads the production package entry and the six
+existing Figma color candidates. It does not generate candidates or modify
+production CSS. All six candidate files must already exist under
+`.generated/figma/web`; missing or inaccessible files are reported as failures.
+They are ignored local artifacts and are not available in a fresh checkout.
+
+From the repository root, using an existing Python installation:
+
+```powershell
+python -m http.server 8765 --bind 127.0.0.1
+```
+
+Open `http://127.0.0.1:8765/tools/token-pipeline/test/browser/theme-validation.html`
+in a browser. Stop the server with Ctrl+C when finished. The server exposes the
+repository to local processes, so do not use a public bind address.
+
+The page shows pass/fail results for the 373-property production snapshot,
+default Light before and after loading candidates, all six root modes, nested
+and sibling scopes, inheritance, overrides, and M3 behavior. It documents the
+existing unresolved `--schemes-Secondary` reference and demonstrates a scoped
+mapping redeclaration only within a temporary test element. Two representative
+text/background pairs are checked against 4.5:1 in each mode; this is not a
+full accessibility assessment or approval of any candidate for production.
