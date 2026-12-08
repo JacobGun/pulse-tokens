@@ -1,0 +1,55 @@
+# Token pipeline
+
+## Figma Web color candidates
+
+This is an offline, color-only candidate workflow. It does not update
+`packages/tokens`, publish tokens, or establish production parity. It does not
+emit typography, shape, spacing, or other non-color variables.
+
+Run the private Figma exporter and validate its JSON as described in
+`tools/figma-variable-exporter/README.md`. From the repository root:
+
+```powershell
+npm run tokens:figma:generate:web -- 'C:\path\to\pulse-variables.json'
+```
+
+The command validates all configured collections and mode combinations with
+the existing normalizer and validator, then emits six explicitly identified
+Pulse color modes under the ignored `.generated/figma/web` directory. Each
+file uses its own `data-pulse-figma-mode` selector. `report.json` contains
+the validation summary, mode counts, source variable IDs and alias chains,
+and Light/current declaration comparison. Keep the report private.
+
+The output directory and filenames are fixed and validated before writing.
+Existing output files are never overwritten: move or remove specific old
+candidate files yourself before rerunning. The command does not modify the
+input JSON or current production CSS.
+
+Color values must have finite RGB and optional alpha channels between 0 and 1.
+RGB-only values are opaque. RGB channels are rounded to the nearest 8-bit
+integer: opaque colors use lowercase `#rrggbb`, while translucent colors use
+`rgba(r, g, b, alpha)` with the original decimal alpha. RGB rounding can change
+each normalized channel by up to 1/510; alpha is not quantized to a byte.
+
+The report separately lists exact textual matches and semantic matches of
+parsed numeric CSS color channels, with no tolerance, as well as differing,
+candidate-only, and current-only names. Unsupported CSS color syntax and
+duplicate declarations fail rather than being silently compared. These are
+drift diagnostics, not production-parity approval.
+
+If a color alias targets another collection, provide an explicit mapping for
+that target collection for each Pulse mode that uses it. No default, Baseline,
+or Wireframe mode is inferred. An optional second argument is a local JSON
+file in this form:
+
+```json
+{
+  "60796:0": {
+    "target-collection-id": "target-mode-id"
+  }
+}
+```
+
+The collection and mode IDs in a real export must also match the existing
+explicit exporter validation configuration. Missing mappings, missing values
+or targets, cycles, incompatible types, and name collisions stop generation.
