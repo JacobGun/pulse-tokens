@@ -79,6 +79,49 @@ The collection and mode IDs in a real export must also match the existing
 explicit exporter validation configuration. Missing mappings, missing values
 or targets, cycles, incompatible types, and name collisions stop generation.
 
+## Figma Android Views color candidates
+
+This offline workflow creates color XML candidates and a private provenance
+report. It does not create an Android project, build an AAR, publish packages,
+or change production tokens or Web candidates.
+
+```powershell
+npm run tokens:figma:generate:android-views -- 'C:\path\to\pulse-variables.json'
+npm run tokens:figma:generate:android-views -- 'C:\path\to\pulse-variables.json' 'C:\path\to\android-config.json'
+```
+
+The optional JSON configuration supplies explicit cross-collection mode
+selections and semantic roles:
+
+```json
+{
+  "modeMappingsByPulseMode": {
+    "60796:0": { "target-collection-id": "target-mode-id" }
+  },
+  "requiredRoles": ["primary"],
+  "roleMappings": { "primary": "source-variable-id" }
+}
+```
+
+An omitted configuration requests no additional role resources. Every
+configured role must map to exactly one variable ID; no role or color
+fallback is inferred. The report records variable and collection IDs,
+authored names, selected modes, aliases, and resolved float colors. Keep it
+private.
+
+The fixed ignored output directory is `.generated/figma/android-views`.
+`values` contains Light, `values-night` contains Dark, and medium/high
+contrast resources use `mc_`/`hc_` name prefixes. Android does not
+automatically select the contrast-prefixed names: a consumer must explicitly
+select them or use overlays. No overlays are generated here. Existing files
+are never overwritten.
+
+Every channel is validated between 0 and 1 and rounded to the nearest byte.
+Colors use uppercase `#AARRGGBB`, including an opaque `FF` alpha. Each
+channel, including alpha, can change by up to 1/510 after quantization.
+Generated resource names are validated and collisions across all files in
+each resource directory fail generation.
+
 ## Production CSS compatibility
 
 The offline production contract test compares the package name, version and
