@@ -1,8 +1,12 @@
 import { toKebabCase } from "../core/token-core.mjs";
-import { analyzeVariableNames, normalizeLocalVariablesResponse } from "./normalizer.mjs";
+import { normalizeLocalVariablesResponse } from "./normalizer.mjs";
 import { validateExport } from "../../../figma-variable-exporter/validate-export.mjs";
+import {
+  buildPulseColorModel,
+  checkedColor
+} from "./color-model.mjs";
 
-export const PULSE_COLOR_COLLECTION_ID = "VariableCollectionId:60796:13918";
+export { createColorResolver, PULSE_COLOR_COLLECTION_ID } from "./color-model.mjs";
 export const PULSE_COLOR_MODES = Object.freeze([
   { id: "60796:0", slug: "light", file: "pulse-light-candidate.css" },
   { id: "60796:1", slug: "light-high-contrast", file: "pulse-light-high-contrast-candidate.css" },
@@ -16,19 +20,6 @@ function compareText(left, right) {
   return left < right ? -1 : left > right ? 1 : 0;
 }
 
-function checkedColor(value, chain) {
-  if (!value || typeof value !== "object" || Array.isArray(value)) {
-    throw new Error(`Invalid COLOR value for alias chain ${chain.join(" -> ")}.`);
-  }
-  const alpha = Object.hasOwn(value, "a") ? value.a : 1;
-  for (const [channel, number] of Object.entries({ r: value.r, g: value.g, b: value.b, a: alpha })) {
-    if (typeof number !== "number" || !Number.isFinite(number) || number < 0 || number > 1) {
-      throw new Error(`Invalid COLOR channel ${channel} for alias chain ${chain.join(" -> ")}.`);
-    }
-  }
-  return { r: value.r, g: value.g, b: value.b, a: alpha };
-}
-
 export function formatFigmaColor(value) {
   const color = checkedColor(value, ["literal"]);
   const channels = [color.r, color.g, color.b].map((channel) => Math.round(channel * 255));
@@ -36,58 +27,6 @@ export function formatFigmaColor(value) {
     return `#${channels.map((channel) => channel.toString(16).padStart(2, "0")).join("")}`;
   }
   return `rgba(${channels.join(", ")}, ${color.a})`;
-}
-
-export function createColorResolver(normalized) {
-  const records = new Map(
-    normalized.collections.flatMap((collection) =>
-      collection.variables.map((variable) => [variable.id, { collection, variable }])
-    )
-  );
-  return function resolveColor(sourceId, sourceModeId, collectionModeIds = new Map()) {
-    const chain = [];
-    const visited = new Set();
-    const source = records.get(sourceId);
-    if (!source) throw new Error(`Missing source variable ${sourceId}; alias chain: ${sourceId}.`);
-    const selections = new Map(collectionModeIds);
-    if (selections.has(source.collection.id) && selections.get(source.collection.id) !== sourceModeId) {
-      throw new Error(`Conflicting mode mapping for source collection ${source.collection.id}.`);
-    }
-    selections.set(source.collection.id, sourceModeId);
-    let id = sourceId;
-    while (true) {
-      chain.push(id);
-      if (visited.has(id)) {
-        throw new Error(`Circular color alias; source ${sourceId}; alias chain: ${chain.join(" -> ")}.`);
-      }
-      visited.add(id);
-      const record = records.get(id);
-      if (!record) {
-        throw new Error(`Missing color alias target ${id}; source ${sourceId}; alias chain: ${chain.join(" -> ")}.`);
-      }
-      if (record.variable.resolvedType !== "COLOR") {
-        throw new Error(`Incompatible variable type ${record.variable.resolvedType}; source ${sourceId}; alias chain: ${chain.join(" -> ")}.`);
-      }
-      const modeId = selections.get(record.collection.id);
-      if (typeof modeId !== "string" || !modeId) {
-        throw new Error(`Explicit mode mapping required for collection ${record.collection.id}; source ${sourceId}; alias chain: ${chain.join(" -> ")}.`);
-      }
-      if (!record.collection.modes.some((mode) => mode.id === modeId)) {
-        throw new Error(`Mode ${modeId} is absent from collection ${record.collection.id}; source ${sourceId}; alias chain: ${chain.join(" -> ")}.`);
-      }
-      const modeValue = record.variable.valuesByMode[modeId];
-      if (!modeValue) {
-        throw new Error(`Missing mode value ${modeId} for variable ${id}; source ${sourceId}; alias chain: ${chain.join(" -> ")}.`);
-      }
-      if (modeValue.kind === "alias") {
-        id = modeValue.targetVariableId;
-      } else if (modeValue.kind === "literal") {
-        return { color: checkedColor(modeValue.value, chain), chain };
-      } else {
-        throw new Error(`Invalid mode value for variable ${id}; alias chain: ${chain.join(" -> ")}.`);
-      }
-    }
-  };
 }
 
 function parseDeclarations(css) {
@@ -168,47 +107,21 @@ export function buildFigmaWebCandidates(response, currentCss, {
   modeMappingsByPulseMode = {}
 } = {}) {
   const normalized = normalizeLocalVariablesResponse(response);
-  const collection = normalized.collections.find(({ id }) => id === PULSE_COLOR_COLLECTION_ID);
-  if (!collection) throw new Error(`Color collection ${PULSE_COLOR_COLLECTION_ID} is missing.`);
-  if (!modeMappingsByPulseMode || typeof modeMappingsByPulseMode !== "object" || Array.isArray(modeMappingsByPulseMode)) {
-    throw new Error("Color mode mappings must be an object keyed by Pulse mode ID.");
-  }
-  for (const [modeId, mappings] of Object.entries(modeMappingsByPulseMode)) {
-    if (!PULSE_COLOR_MODES.some((mode) => mode.id === modeId) || !mappings || typeof mappings !== "object" || Array.isArray(mappings)) {
-      throw new Error(`Invalid collection mode mappings for Pulse mode ${modeId}.`);
-    }
-    for (const [collectionId, targetModeId] of Object.entries(mappings)) {
-      const target = normalized.collections.find(({ id }) => id === collectionId);
-      if (!target || typeof targetModeId !== "string" || !target.modes.some(({ id }) => id === targetModeId)) {
-        throw new Error(`Invalid mode mapping for collection ${collectionId} in Pulse mode ${modeId}.`);
-      }
-    }
-  }
-  const analysis = analyzeVariableNames(normalized);
-  if (
-    analysis.duplicateSourceNames.some((entry) => entry.collectionId === collection.id) ||
-    analysis.normalizedNameCollisions.some((entry) =>
-      entry.variables.filter((variable) => variable.collectionId === collection.id).length > 1
-    )
-  ) {
-    throw new Error("Duplicate normalized CSS token names in the color collection.");
-  }
-  const resolver = createColorResolver(normalized);
+  const model = buildPulseColorModel(normalized, {
+    modeMappingsByPulseMode,
+    requiredRoles: [],
+    roleMappings: {}
+  });
   const files = [];
   for (const mode of PULSE_COLOR_MODES) {
-    if (!collection.modes.some(({ id }) => id === mode.id)) {
-      throw new Error(`Configured color mode ${mode.id} is missing.`);
-    }
-    const mappings = new Map(Object.entries(modeMappingsByPulseMode[mode.id] ?? {}));
-    const declarations = collection.variables.map((variable) => {
-      const cssName = `--${toKebabCase(variable.name)}`;
-      if (cssName === "--") throw new Error(`Variable ${variable.id} has an invalid CSS name.`);
-      const { color, chain } = resolver(variable.id, mode.id, mappings);
+    const theme = model.themes.find(({ modeId }) => modeId === mode.id);
+    const declarations = theme.colors.map(({ name, variableId, color, aliasChain }) => {
+      const cssName = `--${toKebabCase(name)}`;
       return {
         name: cssName,
         value: formatFigmaColor(color),
-        variableId: variable.id,
-        aliasChain: chain
+        variableId,
+        aliasChain
       };
     }).sort((left, right) => compareText(left.name, right.name));
     const body = declarations.map(({ name, value }) => `  ${name}: ${value};`).join("\n");

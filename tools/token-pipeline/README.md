@@ -1,5 +1,30 @@
 # Token pipeline
 
+## Shared Figma color model
+
+`buildPulseColorModel(normalized, options)` in `src/figma/color-model.mjs`
+derives six themes from a normalized Figma Variables response. Each theme
+contains its stable ID, mode, contrast, Pulse mode ID, explicit
+`collectionModeSelections`, resolved float RGBA colors, source variable IDs,
+collection IDs, authored names and types, alias chains, and per-hop provenance.
+RGB-only inputs are opaque; otherwise no channel is quantized in the model.
+Formatting remains the responsibility of each platform.
+
+Callers must supply `requiredRoles` (an array of unique role names) and
+`roleMappings` (an object mapping each required role to exactly one variable
+ID in the Pulse color collection). Missing, extra, ambiguous, or unknown
+mappings fail; no role or color is inferred. Callers also supply
+`modeMappingsByPulseMode` for cross-collection aliases, using the same format
+as the Web workflow below. Web explicitly requires no roles today; this does
+not validate a future native consumer's role coverage. Future emitters must
+declare and validate their own required roles and platform identifiers.
+
+The shared model validates all six Pulse modes, resolved color channels,
+aliases and selected collection modes, and rejects duplicate current Web
+identifiers. The export validator remains responsible for complete configured
+collection and mode coverage; the model does not validate unrelated non-color
+variables or establish production readiness.
+
 ## Figma Web color candidates
 
 This is an offline, color-only candidate workflow. It does not update
