@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { CURRENT_CSS, PIPELINE_ROOT } from "../src/config.mjs";
 import { normalizeLocalVariablesResponse } from "../src/figma/normalizer.mjs";
+import { buildPulseColorModel } from "../src/figma/color-model.mjs";
 import {
   buildFigmaWebCandidates,
   compareColorCss,
@@ -96,6 +97,97 @@ function crossCollectionFixture() {
 function normalizedResolver(response) {
   return createColorResolver(normalizeLocalVariablesResponse(response));
 }
+
+function colorModel(response, options = {}) {
+  return buildPulseColorModel(normalizeLocalVariablesResponse(response), {
+    requiredRoles: ["primary"],
+    roleMappings: { primary: "alias" },
+    ...options
+  });
+}
+
+test("matches the pre-change CSS bytes for all six fixture modes", () => {
+  const { response, validationConfiguration } = fixture();
+  const { files } = buildFigmaWebCandidates(response, currentCss, { validationConfiguration });
+  const baseline = JSON.parse(readFileSync(new URL("./fixtures/figma/web-candidate-baseline.json", import.meta.url), "utf8"));
+  assert.deepEqual(files.map(({ file }) => file), baseline.map(({ file }) => file));
+  for (const [index, file] of files.entries()) {
+    assert.deepEqual(Buffer.from(file.css, "utf8"), Buffer.from(baseline[index].css, "utf8"));
+  }
+});
+
+test("builds six explicit themes with float colors and role provenance", () => {
+  const { response } = crossCollectionFixture();
+  const alpha = 0.07999999821186066;
+  response.meta.variables.remote.valuesByMode["other-alt"] = { r: 0.123456789, g: 0.5, b: 1, a: alpha };
+  const modeMappingsByPulseMode = Object.fromEntries(modeIds.map((id) => [id, { "other-collection": "other-alt" }]));
+  const model = colorModel(response, { modeMappingsByPulseMode });
+  assert.deepEqual(model.themes.map(({ mode, contrast }) => [mode, contrast]), [
+    ["light", "default"], ["light", "high"], ["light", "medium"],
+    ["dark", "default"], ["dark", "high"], ["dark", "medium"]
+  ]);
+  for (const theme of model.themes) {
+    assert.equal(theme.roles.primary, "alias");
+    assert.deepEqual(theme.collectionModeSelections, {
+      [PULSE_COLOR_COLLECTION_ID]: theme.modeId,
+      "other-collection": "other-alt"
+    });
+    const color = theme.colors.find(({ variableId }) => variableId === "alias");
+    assert.deepEqual(color.color, { r: 0.123456789, g: 0.5, b: 1, a: alpha });
+    assert.deepEqual(color.aliasChain, ["alias", "remote"]);
+    assert.deepEqual(color.provenance, [
+      { variableId: "alias", collectionId: PULSE_COLOR_COLLECTION_ID, name: "Schemes/Primary", resolvedType: "COLOR", modeId: theme.modeId },
+      { variableId: "remote", collectionId: "other-collection", name: "Other/Color", resolvedType: "COLOR", modeId: "other-alt" }
+    ]);
+  }
+});
+
+test("requires explicit, unambiguous semantic roles", () => {
+  const { response } = fixture();
+  assert.throws(() => buildPulseColorModel(normalizeLocalVariablesResponse(response)), /Explicit, unique required roles/);
+  assert.throws(() => colorModel(response, { roleMappings: {} }), /Missing or ambiguous semantic role mapping for primary/);
+  assert.throws(() => colorModel(response, { roleMappings: { primary: ["alias", "base"] } }), /Missing or ambiguous semantic role/);
+  assert.throws(() => colorModel(response, { roleMappings: { primary: "missing" } }), /refers to missing color variable/);
+  assert.throws(() => colorModel(response, { requiredRoles: ["primary", "primary"] }), /unique required roles/);
+  assert.throws(() => colorModel(response, { roleMappings: { primary: "alias", extra: "base" } }), /Unexpected semantic role/);
+});
+
+test("rejects unsupported, conflicting, or missing mode selections", () => {
+  const { response } = crossCollectionFixture();
+  assert.throws(() => colorModel(response), /Explicit mode mapping required for collection other-collection/);
+  assert.throws(() => colorModel(response, { modeMappingsByPulseMode: { unsupported: {} } }), /Invalid collection mode mappings/);
+  assert.throws(() => colorModel(response, { modeMappingsByPulseMode: { [modeIds[0]]: { "other-collection": "missing" } } }), /Invalid mode mapping/);
+  assert.throws(() => colorModel(response, { modeMappingsByPulseMode: { [modeIds[0]]: { [PULSE_COLOR_COLLECTION_ID]: modeIds[1] } } }), /Conflicting mode mapping/);
+  const missingMode = fixture().response;
+  missingMode.meta.variableCollections[PULSE_COLOR_COLLECTION_ID].modes.pop();
+  for (const variable of Object.values(missingMode.meta.variables)) delete variable.valuesByMode[modeIds[5]];
+  assert.throws(() => colorModel(missingMode), /Configured color mode 60796:5 is missing/);
+});
+
+test("rejects invalid colors, cycles, missing targets, type mismatches and names in the shared model", () => {
+  const cases = [
+    [(response) => { response.meta.variables.base.valuesByMode[modeIds[0]].r = 1.1; }, /Invalid COLOR channel r/],
+    [(response) => { response.meta.variables.base.valuesByMode[modeIds[0]] = { type: "VARIABLE_ALIAS", id: "alias" }; }, /Circular color alias/],
+    [(response) => { response.meta.variables.alias.valuesByMode[modeIds[0]].id = "missing"; }, /Missing color alias target/],
+    [(response) => { response.meta.variables.base.resolvedType = "FLOAT"; }, /Incompatible variable type FLOAT/],
+    [(response) => { response.meta.variables.alias.name = "Palette-Base"; }, /Duplicate normalized CSS token names/]
+  ];
+  for (const [mutate, error] of cases) {
+    const { response } = fixture();
+    mutate(response);
+    assert.throws(() => colorModel(response), error);
+  }
+});
+
+test("shared model is deterministic under export reordering", () => {
+  const { response } = crossCollectionFixture();
+  const mappings = Object.fromEntries(modeIds.map((id) => [id, { "other-collection": "other-alt" }]));
+  const reordered = structuredClone(response);
+  reordered.meta.variables = Object.fromEntries(Object.entries(reordered.meta.variables).reverse());
+  reordered.meta.variableCollections = Object.fromEntries(Object.entries(reordered.meta.variableCollections).reverse());
+  for (const collection of Object.values(reordered.meta.variableCollections)) collection.modes.reverse();
+  assert.deepEqual(colorModel(response, { modeMappingsByPulseMode: mappings }), colorModel(reordered, { modeMappingsByPulseMode: mappings }));
+});
 
 test("generates the six exact mode IDs and filenames with authored mode values", () => {
   const { response, validationConfiguration } = fixture();

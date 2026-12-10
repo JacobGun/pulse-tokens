@@ -1,0 +1,26 @@
+[
+  {
+    "file": "pulse-light-candidate.css",
+    "css": "[data-pulse-figma-mode=\"light\"] {\n  --palette-base: #0080ff;\n  --schemes-primary: #0080ff;\n}\n"
+  },
+  {
+    "file": "pulse-light-high-contrast-candidate.css",
+    "css": "[data-pulse-figma-mode=\"light-high-contrast\"] {\n  --palette-base: #1a80ff;\n  --schemes-primary: #1a80ff;\n}\n"
+  },
+  {
+    "file": "pulse-light-medium-contrast-candidate.css",
+    "css": "[data-pulse-figma-mode=\"light-medium-contrast\"] {\n  --palette-base: #3380ff;\n  --schemes-primary: #3380ff;\n}\n"
+  },
+  {
+    "file": "pulse-dark-candidate.css",
+    "css": "[data-pulse-figma-mode=\"dark\"] {\n  --palette-base: #4d80ff;\n  --schemes-primary: #4d80ff;\n}\n"
+  },
+  {
+    "file": "pulse-dark-high-contrast-candidate.css",
+    "css": "[data-pulse-figma-mode=\"dark-high-contrast\"] {\n  --palette-base: #6680ff;\n  --schemes-primary: #6680ff;\n}\n"
+  },
+  {
+    "file": "pulse-dark-medium-contrast-candidate.css",
+    "css": "[data-pulse-figma-mode=\"dark-medium-contrast\"] {\n  --palette-base: #8080ff;\n  --schemes-primary: #8080ff;\n}\n"
+  }
+]
