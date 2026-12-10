@@ -1,0 +1,31 @@
+name: Synthetic platform candidates
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  candidates:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '24'
+      - name: Test token pipeline
+        run: npm run tokens:pipeline:test
+      - name: Test exporter
+        run: node --test tools/figma-variable-exporter/test/exporter-contract.test.mjs
+      - name: Generate and verify synthetic candidates
+        run: node tools/token-pipeline/src/figma/synthetic-artifacts.mjs
+      - name: Upload synthetic candidates
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: pulse-synthetic-platform-candidates
+          path: ${{ runner.temp }}/pulse-synthetic-candidates
+          if-no-files-found: error
+          retention-days: 7
