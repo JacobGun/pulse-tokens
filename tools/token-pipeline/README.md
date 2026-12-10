@@ -1,5 +1,21 @@
 # Token pipeline
 
+## Synthetic cross-platform workflow
+
+The manually triggered **Synthetic platform candidates** GitHub Actions
+workflow generates one seven-day artifact from an in-code synthetic fixture.
+It contains six Web CSS files, six Android Views XML files, one Swift file, and
+a sanitized manifest with file hashes. The fixture uses artificial token names
+and values; the shared model's required Pulse mode IDs are retained for testing.
+The workflow accepts no export, URL, credentials, or input arguments.
+
+All three generators receive the same validated fixture. The workflow verifies
+the allowlisted output and platform-specific color conversions before staging
+it in the runner's temporary directory. It does not write existing candidates,
+publish packages, or establish production readiness. CI artifacts and logs in
+this public repository must never contain real Figma exports, private reports,
+or internal token data. Android SDK and Apple SDK compilation is not performed.
+
 ## Shared Figma color model
 
 `buildPulseColorModel(normalized, options)` in `src/figma/color-model.mjs`
