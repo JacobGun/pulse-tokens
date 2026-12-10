@@ -122,6 +122,36 @@ channel, including alpha, can change by up to 1/510 after quantization.
 Generated resource names are validated and collisions across all files in
 each resource directory fail generation.
 
+## Figma iOS Swift color candidates
+
+This offline workflow creates one standalone Swift source file and a private
+provenance report. It does not create or publish a Swift package, change
+production tokens, or modify Web or Android candidates.
+
+```powershell
+npm run tokens:figma:generate:ios -- 'C:\path\to\pulse-variables.json'
+npm run tokens:figma:generate:ios -- 'C:\path\to\pulse-variables.json' 'C:\path\to\ios-config.json'
+```
+
+The optional configuration has the same `modeMappingsByPulseMode`,
+`requiredRoles`, and `roleMappings` fields as the Android workflow. Omit it
+to request no additional semantic roles. Mappings must identify source
+variable IDs; no role or color fallback is inferred.
+
+The fixed ignored output directory is `.generated/figma/ios`. Existing files
+are never overwritten. The Swift source exposes six explicit theme cases,
+token identifiers, and exhaustive theme/token lookup returning `PulseRGBA`.
+Its separate SwiftUI and UIKit conveniences use those same RGBA components;
+SwiftUI does not depend on UIKit. Consumers must select the theme explicitly:
+no automatic appearance or contrast mapping is provided.
+
+Channels remain validated floating-point values without 8-bit quantization,
+including alpha. Generated identifiers use ASCII camel case; invalid names,
+reserved words, and case-insensitive or role/token collisions fail. The
+private report preserves source IDs, authored names, selected modes, aliases,
+resolved colors, and Swift identifiers. Keep the report private. Compilation
+against the Apple SDK and color-space behavior require separate validation.
+
 ## Production CSS compatibility
 
 The offline production contract test compares the package name, version and

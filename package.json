@@ -9,7 +9,8 @@
     "tokens:figma:normalize:offline": "node tools/token-pipeline/src/figma/cli.mjs normalize",
     "tokens:figma:check:offline": "node tools/token-pipeline/src/figma/cli.mjs check",
     "tokens:figma:generate:web": "node tools/token-pipeline/src/figma/web-cli.mjs generate",
-    "tokens:figma:generate:android-views": "node tools/token-pipeline/src/figma/android-views-cli.mjs generate"
+    "tokens:figma:generate:android-views": "node tools/token-pipeline/src/figma/android-views-cli.mjs generate",
+    "tokens:figma:generate:ios": "node tools/token-pipeline/src/figma/ios-cli.mjs generate"
   },
   "workspaces": [
     "apps/*",
