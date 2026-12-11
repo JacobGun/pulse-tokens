@@ -123,6 +123,10 @@ export function buildIosCandidates(response, {
     requiredRoles,
     roleMappings
   });
+  return renderIosCandidates(model, validation);
+}
+
+export function renderIosCandidates(model, validation) {
   const themes = THEMES.map((definition) => {
     const theme = model.themes.find((candidate) =>
       candidate.mode === definition.mode && candidate.contrast === definition.contrast

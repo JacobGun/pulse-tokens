@@ -44,6 +44,10 @@ export function buildAndroidViewsCandidates(response, {
     requiredRoles,
     roleMappings
   });
+  return renderAndroidViewsCandidates(model, validation);
+}
+
+export function renderAndroidViewsCandidates(model, validation) {
   const namesByDirectory = new Map();
   const modes = [];
   const files = ANDROID_VIEW_FILES.map(({ mode, contrast, directory, file, prefix }) => {

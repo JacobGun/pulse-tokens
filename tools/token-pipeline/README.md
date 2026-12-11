@@ -28,8 +28,49 @@ committed or uploaded to this public repository.
 The existing export validator checks configured collections, modes, required
 values and alias targets and cycles. It does not comprehensively validate
 literal values or alias type compatibility for every token type. A successful
-snapshot is not production approval, and current platform generators still
-consume raw exports rather than these normalized snapshots.
+snapshot is not production approval.
+
+## Generate candidates from a snapshot
+
+Supply the checksum recorded independently when the snapshot was created and
+an explicit private configuration file:
+
+```powershell
+npm run tokens:figma:generate:snapshot -- 'C:\private\snapshots\candidate.json' '<sha256>' 'C:\private\new-candidates' 'C:\private\candidate-config.json'
+```
+
+The output directory must not exist; its parent must already exist and be
+trusted and outside this repository and all its worktrees. Inputs and output
+paths cannot contain symlinks or junctions. Use access-controlled directories
+and Windows ACLs; path checks assume trusted directories are not concurrently
+replaced. An I/O failure can leave a partial candidate directory; inspect and
+remove only the specific files and directories yourself before retrying.
+
+The configuration explicitly selects roles and cross-collection alias modes.
+An empty mapping and role set is valid when no cross-collection selections or
+semantic roles are needed:
+
+```json
+{
+  "modeMappingsByPulseMode": {},
+  "requiredRoles": [],
+  "roleMappings": {}
+}
+```
+
+For mappings, use the same format as the Android example below. An optional
+`validationConfiguration` can supply explicit collection and mode IDs;
+otherwise the existing Pulse export validation configuration is used.
+The SHA-256 covers the exact snapshot bytes. A checksum verifies integrity
+against the supplied value, not its authenticity or approval.
+
+After schema, reference, alias-type and color validation, the command builds one model
+and writes six CSS files and a report in `web`, six XML files under
+`android/values` and `android/values-night` plus an Android report, and one
+Swift file and report in `ios`. The reports contain private IDs, names, aliases
+and resolved values: keep the entire output private, and never upload it to
+this public repository. Existing raw-export commands and candidates are
+unaffected. This generates candidates, not packages or release approval.
 
 ## Synthetic cross-platform workflow
 

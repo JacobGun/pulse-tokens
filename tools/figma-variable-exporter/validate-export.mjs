@@ -26,6 +26,10 @@ const pulseConfiguration = {
 
 export function validateExport(response, configuration = pulseConfiguration) {
   const normalized = normalizeLocalVariablesResponse(response);
+  return validateNormalizedExport(normalized, configuration);
+}
+
+export function validateNormalizedExport(normalized, configuration = pulseConfiguration) {
   if (
     !configuration ||
     !Array.isArray(configuration.collections) ||
