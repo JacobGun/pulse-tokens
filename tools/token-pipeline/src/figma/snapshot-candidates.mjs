@@ -10,7 +10,7 @@ import { PULSE_COLOR_MODES, renderFigmaWebCandidates } from "./web-candidate.mjs
 import { ANDROID_VIEW_FILES, renderAndroidViewsCandidates } from "./android-views-candidate.mjs";
 import { renderIosCandidates } from "./ios-candidate.mjs";
 
-function readPrivateFile(file) {
+export function readPrivateFile(file) {
   if (typeof file !== "string" || !path.isAbsolute(file)) {
     throw new Error("An absolute input file path is required.");
   }
@@ -19,7 +19,7 @@ function readPrivateFile(file) {
   return fs.readFileSync(file);
 }
 
-function parseJson(bytes, label) {
+export function parseJson(bytes, label) {
   try {
     return JSON.parse(bytes.toString("utf8"));
   } catch (error) {
