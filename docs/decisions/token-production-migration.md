@@ -1,15 +1,70 @@
 # Production token migration plan
 
-**Status: proposed; production activation and the decisions below are pending
-approval.** This document records the plan, not an authorization to change or
-publish tokens.
+**Status: Proposed, pending organizational review.** This document records
+the working direction and migration plan; it does not authorize production
+changes or publication.
+
+## Proposed source-of-truth responsibilities
+
+- Figma Variables are authoritative for design token values. Design owners
+  make value changes in Figma rather than in generated platform files.
+- Normalized JSON is the validated, versioned representation of those
+  values. Approved snapshots are intended to be immutable and eventually
+  stored in Ascom-controlled private storage. A schema version alone is not
+  a snapshot version.
+- Platform artifacts are generated outputs of an identified snapshot and
+  generator configuration. They must not be manually edited. GitHub reviews
+  determine which generated versions are accepted for release; generation
+  alone is not approval.
+- Existing production CSS remains unchanged until a separate migration is
+  approved. This direction does not make current candidates production
+  artifacts or require changes to the existing package.
+
+## Conflict resolution
+
+Compare values using the same snapshot, mode selections and generator
+configuration. If a snapshot disagrees with its corresponding Figma source,
+investigate the export or normalization and correct the source or pipeline,
+then validate a new snapshot. Do not silently override values in JSON or
+generated files. If generated output disagrees with its approved snapshot,
+fix the generator or configuration and regenerate it.
+
+An approved snapshot captures a particular point in time: later Figma edits
+do not silently change existing snapshots or releases. Differences between a
+candidate and existing production CSS require review under the migration
+plan below, not an automatic production update.
+
+## Snapshot provenance and review boundaries
+
+Each approved snapshot should have an immutable version and enough
+access-controlled provenance to identify its Figma source and revision when
+available, export time and exporter version, content digest, validation
+result, and approval reference. Generated versions should also identify the
+snapshot, generator revision and configuration used. Exact versioning,
+retention, access and approval mechanisms remain to be decided.
+
+GitHub review accepts a specific generated version for release; it does not
+by itself approve a snapshot, authorize public disclosure, or publish a
+package. Design and engineering must review the relevant source changes and
+compatibility before production activation. Public distribution of generated
+artifacts requires explicit approval.
+
+Generator code may remain public. Real exports, normalized snapshots, private
+provenance and reports must remain in approved private storage. Public CI
+uses synthetic data; any future real-export execution requires separate
+approval and private handling. The private snapshot store and real-export
+review path are not implemented yet.
+
+The architecture should keep the validated model and generators independent
+of a particular storage provider. Storage and source-of-truth choices should
+be reversible without redesigning the generators, while retaining the
+provenance needed to reproduce previously accepted outputs.
 
 ## Verified facts
 
-- Working source-of-truth decision: Figma Variables are the primary design
-  source. Exported and normalized JSON is the reviewable interchange format,
-  while CSS and future platform artifacts are derived outputs. This working
-  decision does not itself authorize production publication.
+- Current generators normalize Figma exports in memory. The offline
+  normalization command writes a synthetic fixture; it does not yet create
+  an approved, versioned snapshot from a real export.
 - `@pulse/tokens` is version `0.0.1`; its only package export is
   [`index.css`](../../packages/tokens/index.css), which imports
   [`pulse-light.css`](../../packages/tokens/src/pulse-light.css) and the
@@ -69,6 +124,13 @@ The following all require explicit approval:
 - M3 mapping changes, including the case-mismatched reference.
 - Versioning, release strategy, and rollback procedure under the
   organization's `0.x` policy.
+- Private snapshot storage, access controls, retention, version identifiers,
+  provenance fields and the process for approving snapshots.
+- GitHub reviewer roles and release acceptance criteria, including how
+  private snapshot evidence is reviewed without disclosing it publicly.
+- Artifact disclosure approval and distribution, and the adapter and
+  validation contract for consuming approved snapshots independently of
+  their storage location.
 
 External consumers must be identified and consulted about package imports,
 direct file imports, custom-property reads, overrides, and
