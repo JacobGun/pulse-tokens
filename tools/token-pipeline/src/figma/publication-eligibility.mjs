@@ -30,8 +30,9 @@ function validateAllowlist(allowlist, sha256) {
   return ids;
 }
 
-export function assessPublicationEligibility(bytes, expectedSha256, configuration, allowlist) {
-  const { sha256, normalized, model } = prepareSnapshot(bytes, expectedSha256, configuration);
+export function prepareEligibleSnapshot(bytes, expectedSha256, configuration, allowlist) {
+  const prepared = prepareSnapshot(bytes, expectedSha256, configuration);
+  const { sha256, normalized, model } = prepared;
   if (configuration.requiredRoles.length !== 0 || Object.keys(configuration.roleMappings).length !== 0) {
     throw new Error("Semantic role publication is not supported.");
   }
@@ -71,11 +72,16 @@ export function assessPublicationEligibility(bytes, expectedSha256, configuratio
       }
     }
   }
-  return {
+  const eligibility = {
     schemaVersion: 1,
     assessment: "eligibility-only",
     snapshotSha256: sha256,
     eligibleVariableIds: [...allowlist.outputVariableIds].sort(),
     themeIds: model.themes.map(({ id }) => id)
   };
+  return { ...prepared, eligibility };
+}
+
+export function assessPublicationEligibility(bytes, expectedSha256, configuration, allowlist) {
+  return prepareEligibleSnapshot(bytes, expectedSha256, configuration, allowlist).eligibility;
 }

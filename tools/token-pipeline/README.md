@@ -111,6 +111,46 @@ Figma publication flags and a matching digest are not disclosure or release
 approval. Existing private candidate generation is unaffected and does not
 apply this eligibility assessment.
 
+## Private candidate package
+
+The programmatic `createPrivateCandidatePackage` API in
+`src/figma/candidate-package.mjs` creates a candidate directory, not a
+published package. Use synthetic data only for current validation:
+
+```js
+import { createPrivateCandidatePackage } from "./tools/token-pipeline/src/figma/candidate-package.mjs";
+
+createPrivateCandidatePackage({
+  snapshotPath: "C:\\private\\synthetic-snapshot.json",
+  snapshotSha256: "<independently-recorded-snapshot-sha256>",
+  configurationPath: "C:\\private\\synthetic-config.json",
+  configurationSha256: "<independently-recorded-config-sha256>",
+  allowlist: syntheticAllowlist,
+  outputPath: "C:\\private\\new-synthetic-candidates"
+});
+```
+
+The version 1 `syntheticAllowlist` object has the format above. Both digests
+cover the exact input bytes. The snapshot is validated and its one shared
+model is assessed and rendered using the verified configuration. Only
+eligible output IDs are rendered; dependencies are resolved but not emitted.
+Empty output selections and semantic roles are rejected.
+
+The new output directory contains six CSS files, six XML files, one Swift
+file and a sanitized manifest with file hashes. It excludes inputs and private
+reports, but token names and values remain visible in the platform files.
+Keep the whole directory private. Snapshot and configuration digests and
+other provenance must be retained separately in private storage; hashes
+identify bytes but are not signatures or release approval.
+
+Inputs and output must use absolute paths without symlinks or junctions. The
+destination must not already exist, must be outside the repository and its
+worktrees, and must have an existing trusted parent. Use private ACLs on
+Windows and do not concurrently replace path components. Writes are
+exclusive; a failure may leave partial files in the new directory, which the
+error reports. The manifest is written last. No files are automatically
+deleted and no upload or publication is performed.
+
 ## Synthetic cross-platform workflow
 
 The manually triggered **Synthetic platform candidates** GitHub Actions
