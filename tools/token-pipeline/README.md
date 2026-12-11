@@ -1,5 +1,36 @@
 # Token pipeline
 
+## Local Figma candidate snapshots
+
+Create a local candidate from an explicit Figma Variables export:
+
+```powershell
+npm run tokens:figma:snapshot -- 'C:\private\export.json' 'C:\private\snapshots\candidate.json'
+```
+
+The output path must be absolute, outside this repository and its worktrees,
+and in an existing trusted private directory. Paths containing symlinks or
+junctions and existing destinations are rejected. The command validates the
+export, writes deterministic normalized JSON and prints its SHA-256 checksum.
+The checksum covers the exact UTF-8 output bytes, including the final newline.
+It is a candidate identifier, not approval or a signature.
+
+The command writes a temporary file in the output directory and uses a
+same-filesystem hard link to create the destination without overwriting it.
+Filesystems that cannot create hard links fail rather than falling back to an
+unsafe write. Use an access-controlled directory: POSIX file modes are not a
+substitute for Windows ACLs, and path checks assume trusted directories are
+not concurrently replaced. Abnormal process or system termination may leave
+a temporary file; inspect and remove only the specific file if necessary.
+Exports and snapshots can contain private Figma metadata and must not be
+committed or uploaded to this public repository.
+
+The existing export validator checks configured collections, modes, required
+values and alias targets and cycles. It does not comprehensively validate
+literal values or alias type compatibility for every token type. A successful
+snapshot is not production approval, and current platform generators still
+consume raw exports rather than these normalized snapshots.
+
 ## Synthetic cross-platform workflow
 
 The manually triggered **Synthetic platform candidates** GitHub Actions
