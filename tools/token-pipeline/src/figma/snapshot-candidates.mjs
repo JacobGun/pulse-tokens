@@ -40,7 +40,7 @@ function checkConfiguration(configuration) {
   }
 }
 
-export function buildSnapshotCandidates(bytes, expectedSha256, configuration, currentCss) {
+export function prepareSnapshot(bytes, expectedSha256, configuration) {
   if (!Buffer.isBuffer(bytes)) throw new Error("Snapshot bytes are required.");
   if (typeof expectedSha256 !== "string" || !/^[a-fA-F0-9]{64}$/.test(expectedSha256)) {
     throw new Error("An independently supplied SHA-256 checksum is required.");
@@ -57,6 +57,15 @@ export function buildSnapshotCandidates(bytes, expectedSha256, configuration, cu
   }
   try {
     const model = buildPulseColorModel(normalized, configuration);
+    return { sha256: checksum, normalized, validation, model };
+  } catch (error) {
+    throw new Error("Candidate generation failed; check explicit mode and role mappings, colors, and platform names.", { cause: error });
+  }
+}
+
+export function buildSnapshotCandidates(bytes, expectedSha256, configuration, currentCss) {
+  const { sha256, validation, model } = prepareSnapshot(bytes, expectedSha256, configuration);
+  try {
     const web = renderFigmaWebCandidates(model, currentCss, validation);
     const android = renderAndroidViewsCandidates(model, validation);
     const ios = renderIosCandidates(model, validation);
@@ -79,7 +88,7 @@ export function buildSnapshotCandidates(bytes, expectedSha256, configuration, cu
       [["ios", ios.files[0].file], ios.files[0].swift],
       [["ios", "report.json"], `${JSON.stringify(ios.report, null, 2)}\n`]
     ];
-    return { sha256: checksum, files };
+    return { sha256, files };
   } catch (error) {
     throw new Error("Candidate generation failed; check explicit mode and role mappings, colors, and platform names.", { cause: error });
   }

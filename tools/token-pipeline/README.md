@@ -72,6 +72,45 @@ and resolved values: keep the entire output private, and never upload it to
 this public repository. Existing raw-export commands and candidates are
 unaffected. This generates candidates, not packages or release approval.
 
+## Assess publication eligibility
+
+The programmatic `assessPublicationEligibility(bytes, expectedSha256,
+configuration, allowlist)` API in `src/figma/publication-eligibility.mjs`
+verifies and validates the snapshot and builds the existing six-theme model.
+It does not write files, generate a package, or approve publication.
+
+The explicit version 1 allowlist has this shape; IDs below are synthetic:
+
+```json
+{
+  "schemaVersion": 1,
+  "snapshotSha256": "<64-character-snapshot-sha256>",
+  "outputVariableIds": ["synthetic-output"],
+  "dependencyVariableIds": ["synthetic-dependency"]
+}
+```
+
+The allowlist digest must match the independently supplied digest and exact
+snapshot bytes. Output IDs must be colors in the Pulse color collection.
+Dependency IDs permit alias resolution but are never included in the result.
+IDs must exist and be unique across both lists. An output ID may also serve
+as another output's dependency without being repeated in the dependency list.
+
+Every allowlisted variable and its collection must explicitly have
+`hiddenFromPublishing: false`; `true` and unknown (`null`) both fail. Every
+alias dependency reached in any of the six configured themes must be
+allowlisted, including cross-collection dependencies. Semantic roles are not
+supported by this assessment: provide empty `requiredRoles` and `roleMappings`.
+An explicitly empty output list returns no eligible IDs. The deterministic
+result identifies the snapshot, eligible output IDs and assessed themes; it
+contains private IDs and must remain private. It does not record or hash the
+mode configuration: retain that configuration privately and reassess if it
+changes.
+
+Figma publication flags and a matching digest are not disclosure or release
+approval. Existing private candidate generation is unaffected and does not
+apply this eligibility assessment.
+
 ## Synthetic cross-platform workflow
 
 The manually triggered **Synthetic platform candidates** GitHub Actions
