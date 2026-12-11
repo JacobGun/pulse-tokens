@@ -112,6 +112,11 @@ export function buildFigmaWebCandidates(response, currentCss, {
     requiredRoles: [],
     roleMappings: {}
   });
+  const validation = validateExport(response, validationConfiguration);
+  return renderFigmaWebCandidates(model, currentCss, validation);
+}
+
+export function renderFigmaWebCandidates(model, currentCss, validation) {
   const files = [];
   for (const mode of PULSE_COLOR_MODES) {
     const theme = model.themes.find(({ modeId }) => modeId === mode.id);
@@ -134,7 +139,6 @@ export function buildFigmaWebCandidates(response, currentCss, {
     });
   }
   const light = files.find(({ modeId }) => modeId === "60796:0");
-  const validation = validateExport(response, validationConfiguration);
   return {
     files,
     report: {

@@ -7,7 +7,7 @@ import { validateExport } from "../../../figma-variable-exporter/validate-export
 import { REPOSITORY_ROOT } from "../config.mjs";
 import { normalizeLocalVariablesResponse, serializeNormalizedVariables } from "./normalizer.mjs";
 
-function assertNoLinks(existingPath) {
+export function assertNoLinks(existingPath) {
   let current = path.resolve(existingPath);
   while (true) {
     const stats = fs.lstatSync(current);
@@ -27,7 +27,7 @@ function isWithin(parent, target) {
   );
 }
 
-function repositoryPaths() {
+export function repositoryPaths() {
   try {
     const env = { ...process.env };
     for (const name of ["GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR"]) delete env[name];
