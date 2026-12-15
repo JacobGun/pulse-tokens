@@ -23,6 +23,14 @@ export const CURRENT_CSS = path.join(
   "pulse-light.css"
 );
 
+export const CURRENT_TYPOGRAPHY_CSS = path.join(
+  REPOSITORY_ROOT,
+  "packages",
+  "tokens",
+  "src",
+  "typography.css"
+);
+
 export const CANDIDATE_DIRECTORY = path.join(
   PIPELINE_ROOT,
   ".generated",

@@ -27,6 +27,18 @@ function buildHistoricalTheme() {
   });
 }
 
+test("parses final declarations without semicolons across CSS rules", () => {
+  const parsed = parseCssDeclarations(
+    ':root { --example-font: "Example}; Font"; --example-block: { color: red }; --example-color: #fff } [data-theme="dark"] { --other-color: #000; }'
+  );
+  assert.deepEqual([...parsed], [
+    ["--example-font", '"Example}; Font"'],
+    ["--example-block", "{ color: red }"],
+    ["--example-color", "#fff"],
+    ["--other-color", "#000"]
+  ]);
+});
+
 test("candidate rendering is deterministic and emits 309 declarations", () => {
   const theme = buildHistoricalTheme();
   const first = renderCandidateCss(theme);
