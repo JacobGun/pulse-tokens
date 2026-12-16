@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { createHash } from "node:crypto";
 import { pathToFileURL } from "node:url";
-import { CURRENT_CSS, CURRENT_TYPOGRAPHY_CSS } from "../config.mjs";
+import { CURRENT_CSS, CURRENT_SHAPE_CSS, CURRENT_TYPOGRAPHY_CSS } from "../config.mjs";
 import { validateSnapshot } from "./snapshot-validator.mjs";
 import { assertNoLinks, repositoryPaths, validateSnapshotOutputPath } from "./snapshot-cli.mjs";
 import { buildPulseColorModel } from "./color-model.mjs";
@@ -11,6 +11,8 @@ import { ANDROID_VIEW_FILES, renderAndroidViewsCandidates } from "./android-view
 import { renderIosCandidates } from "./ios-candidate.mjs";
 import { buildPulseTypographyModel } from "./typography-model.mjs";
 import { renderTypographyWebCandidate } from "./typography-web-candidate.mjs";
+import { buildPulseShapeModel } from "./shape-model.mjs";
+import { renderShapeWebCandidate } from "./shape-web-candidate.mjs";
 
 export function readPrivateFile(file) {
   if (typeof file !== "string" || !path.isAbsolute(file)) {
@@ -65,15 +67,19 @@ export function prepareSnapshot(bytes, expectedSha256, configuration) {
   }
 }
 
-export function buildSnapshotCandidates(bytes, expectedSha256, configuration, currentCss, currentTypographyCss) {
+export function buildSnapshotCandidates(bytes, expectedSha256, configuration, currentCss, currentTypographyCss, currentShapeCss) {
   let baseConfiguration = configuration;
   let includeWebTypography;
+  let includeWebShape;
   if (configuration && typeof configuration === "object" && !Array.isArray(configuration)) {
-    ({ includeWebTypography, ...baseConfiguration } = configuration);
+    ({ includeWebTypography, includeWebShape, ...baseConfiguration } = configuration);
   }
   const { sha256, normalized, validation, model } = prepareSnapshot(bytes, expectedSha256, baseConfiguration);
   if (includeWebTypography !== undefined && typeof includeWebTypography !== "boolean") {
     throw new Error("The includeWebTypography option must be a boolean.");
+  }
+  if (includeWebShape !== undefined && typeof includeWebShape !== "boolean") {
+    throw new Error("The includeWebShape option must be a boolean.");
   }
   let files;
   try {
@@ -137,6 +143,30 @@ export function buildSnapshotCandidates(bytes, expectedSha256, configuration, cu
       throw new Error("Typography candidate generation failed; check typography modes, values, and Web formatting.", { cause: error });
     }
   }
+  if (includeWebShape === true) {
+    try {
+      const shapeModel = buildPulseShapeModel(normalized);
+      const shape = renderShapeWebCandidate(shapeModel, currentShapeCss);
+      if (shape.file !== "pulse-shape-candidate.css" || typeof shape.css !== "string") {
+        throw new Error("Incomplete Web shape candidate output.");
+      }
+      const shapeReport = {
+        validation: {
+          status: "passed",
+          cornerCount: shapeModel.corners.length,
+          aliasCount: shapeModel.corners.filter(({ aliasChain }) => aliasChain.length > 1).length,
+          collectionModeSelections: shapeModel.collectionModeSelections
+        },
+        comparison: shape.report.comparison
+      };
+      files.push(
+        [["web", "pulse-shape-candidate.css"], shape.css],
+        [["web", "shape-report.json"], `${JSON.stringify(shapeReport, null, 2)}\n`]
+      );
+    } catch (error) {
+      throw new Error("Shape candidate generation failed; check shape modes, values, and Web formatting.", { cause: error });
+    }
+  }
   return { sha256, files };
 }
 
@@ -148,7 +178,8 @@ export function generateSnapshotCandidates(snapshotPath, expectedSha256, outputP
     expectedSha256,
     configuration,
     fs.readFileSync(CURRENT_CSS, "utf8"),
-    configuration?.includeWebTypography === true ? fs.readFileSync(CURRENT_TYPOGRAPHY_CSS, "utf8") : undefined
+    configuration?.includeWebTypography === true ? fs.readFileSync(CURRENT_TYPOGRAPHY_CSS, "utf8") : undefined,
+    configuration?.includeWebShape === true ? fs.readFileSync(CURRENT_SHAPE_CSS, "utf8") : undefined
   );
   const destination = validateSnapshotOutputPath(outputPath, repositoryPaths());
   const rechecked = validateSnapshotOutputPath(destination.output, repositoryPaths());

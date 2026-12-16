@@ -81,10 +81,22 @@ typography CSS. Generation fails before creating the output directory if
 typography validation or rendering fails. With the option omitted or false,
 color-only snapshot behavior is unchanged.
 
+To also generate Web shape, set `"includeWebShape": true`. The Shape Baseline
+collection and mode are required; the option adds
+`web/pulse-shape-candidate.css` and `web/shape-report.json` to the private
+directory. The report includes validation counts, selected modes, and a
+comparison with production shape CSS. Shape validation or rendering failure
+prevents output directory creation. With the option omitted or false, existing
+outputs are unchanged. Both Web options can be enabled together. The snapshot
+workflow does not currently provide cross-collection shape alias mode mappings;
+such aliases fail rather than using an inferred mode.
+
 Programmatic callers of `buildSnapshotCandidates` must pass production
-typography CSS as the fifth argument when the option is enabled. The separate
-publication-eligibility and allowlisted package workflows remain color-only;
-the typography option does not approve or package typography for release.
+typography CSS as the fifth argument when typography is enabled and production
+shape CSS as the sixth argument when shape is enabled (use `undefined` for the
+fifth argument if typography is disabled). The separate publication-eligibility
+and allowlisted package workflows remain color-only; neither option approves or
+packages typography or shape for release.
 
 ## Assess publication eligibility
 
@@ -223,6 +235,39 @@ The comparison reports matching names, expected weight-format differences,
 numeric-format differences, actual value differences, and names present on
 only one side. Candidate-only names do not establish publication approval.
 Keep results derived from private Figma data private.
+
+## Shared Figma shape model
+
+`buildPulseShapeModel(normalized, { modeMappings })` in
+`src/figma/shape-model.mjs` builds a platform-neutral model of the Shape
+collection's Baseline mode. It returns source metadata, explicit collection
+mode selections, and deterministically ordered `corners` with semantic IDs,
+numeric values, source variable IDs and names, alias chains, and per-hop
+provenance. Values must be finite non-negative FLOATs; `Corner/Full` remains
+the number 1000, with no platform units or special conversion.
+
+`modeMappings` is an optional object mapping alias target collection IDs to
+explicit mode IDs. Cross-collection aliases require a mapping; no default mode
+is inferred. Invalid mappings, names, semantic ID collisions, values, types,
+missing targets and cycles fail. The model accepts `Corner/{name}` variables;
+it does not assert a fixed list or count of corners and does not generate
+platform candidates or modify production tokens. Keep models derived from
+private Figma data private.
+
+## Figma Web shape candidate
+
+`renderShapeWebCandidate(model, productionCss)` in
+`src/figma/shape-web-candidate.mjs` accepts the shared shape model and returns
+a candidate filename, CSS, declarations, and comparison report in memory. It
+does not write files or modify production shape tokens. Callers explicitly
+supply the production CSS to compare.
+
+The candidate uses `:root` and `--shape-corner-{id}` names, with finite,
+non-negative numeric values emitted in pixels. The comparison reports exact
+matches, numerically equivalent pixel formatting, differing values, and names
+present on only one side. Unsupported value syntax is reported as differing
+rather than assumed equivalent. This is a compatibility diagnostic, not
+publication approval. Keep results derived from private Figma data private.
 
 ## Figma Web color candidates
 
