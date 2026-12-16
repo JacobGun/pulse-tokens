@@ -2,13 +2,15 @@ import fs from "node:fs";
 import path from "node:path";
 import { createHash } from "node:crypto";
 import { pathToFileURL } from "node:url";
-import { CURRENT_CSS } from "../config.mjs";
+import { CURRENT_CSS, CURRENT_TYPOGRAPHY_CSS } from "../config.mjs";
 import { validateSnapshot } from "./snapshot-validator.mjs";
 import { assertNoLinks, repositoryPaths, validateSnapshotOutputPath } from "./snapshot-cli.mjs";
 import { buildPulseColorModel } from "./color-model.mjs";
 import { PULSE_COLOR_MODES, renderFigmaWebCandidates } from "./web-candidate.mjs";
 import { ANDROID_VIEW_FILES, renderAndroidViewsCandidates } from "./android-views-candidate.mjs";
 import { renderIosCandidates } from "./ios-candidate.mjs";
+import { buildPulseTypographyModel } from "./typography-model.mjs";
+import { renderTypographyWebCandidate } from "./typography-web-candidate.mjs";
 
 export function readPrivateFile(file) {
   if (typeof file !== "string" || !path.isAbsolute(file)) {
@@ -63,8 +65,17 @@ export function prepareSnapshot(bytes, expectedSha256, configuration) {
   }
 }
 
-export function buildSnapshotCandidates(bytes, expectedSha256, configuration, currentCss) {
-  const { sha256, validation, model } = prepareSnapshot(bytes, expectedSha256, configuration);
+export function buildSnapshotCandidates(bytes, expectedSha256, configuration, currentCss, currentTypographyCss) {
+  let baseConfiguration = configuration;
+  let includeWebTypography;
+  if (configuration && typeof configuration === "object" && !Array.isArray(configuration)) {
+    ({ includeWebTypography, ...baseConfiguration } = configuration);
+  }
+  const { sha256, normalized, validation, model } = prepareSnapshot(bytes, expectedSha256, baseConfiguration);
+  if (includeWebTypography !== undefined && typeof includeWebTypography !== "boolean") {
+    throw new Error("The includeWebTypography option must be a boolean.");
+  }
+  let files;
   try {
     const web = renderFigmaWebCandidates(model, currentCss, validation);
     const android = renderAndroidViewsCandidates(model, validation);
@@ -80,7 +91,7 @@ export function buildSnapshotCandidates(bytes, expectedSha256, configuration, cu
     ) {
       throw new Error("Incomplete platform candidate output.");
     }
-    const files = [
+    files = [
       ...web.files.map(({ file, css }) => [["web", file], css]),
       [["web", "report.json"], `${JSON.stringify(web.report, null, 2)}\n`],
       ...android.files.map(({ directory, file, xml }) => [["android", directory, file], xml]),
@@ -88,16 +99,57 @@ export function buildSnapshotCandidates(bytes, expectedSha256, configuration, cu
       [["ios", ios.files[0].file], ios.files[0].swift],
       [["ios", "report.json"], `${JSON.stringify(ios.report, null, 2)}\n`]
     ];
-    return { sha256, files };
   } catch (error) {
     throw new Error("Candidate generation failed; check explicit mode and role mappings, colors, and platform names.", { cause: error });
   }
+  if (includeWebTypography === true) {
+    try {
+      const typographyModel = buildPulseTypographyModel(normalized);
+      for (const [collectionId, modeId] of Object.entries(typographyModel.collectionModeSelections)) {
+        const collection = normalized.collections.find(({ id }) => id === collectionId);
+        if (!collection || !collection.modes.some(({ id }) => id === modeId)) {
+          throw new Error("A configured typography collection or mode is missing.");
+        }
+      }
+      const typography = renderTypographyWebCandidate(typographyModel, currentTypographyCss);
+      if (typography.file !== "pulse-typography-candidate.css" || typeof typography.css !== "string") {
+        throw new Error("Incomplete Web typography candidate output.");
+      }
+      const properties = typographyModel.roles.flatMap(({ properties: roleProperties }) => Object.values(roleProperties));
+      const typographyReport = {
+        validation: {
+          status: "passed",
+          roleCount: typographyModel.roles.length,
+          propertyCount: properties.length,
+          aliasCount: properties.filter(({ aliasChain }) => aliasChain.length > 1).length,
+          emphasizedRoleCount: typographyModel.roles.filter(({ properties: roleProperties }) =>
+            Object.hasOwn(roleProperties, "weightEmphasized")
+          ).length,
+          collectionModeSelections: typographyModel.collectionModeSelections
+        },
+        comparison: typography.report.comparison
+      };
+      files.push(
+        [["web", "pulse-typography-candidate.css"], typography.css],
+        [["web", "typography-report.json"], `${JSON.stringify(typographyReport, null, 2)}\n`]
+      );
+    } catch (error) {
+      throw new Error("Typography candidate generation failed; check typography modes, values, and Web formatting.", { cause: error });
+    }
+  }
+  return { sha256, files };
 }
 
 export function generateSnapshotCandidates(snapshotPath, expectedSha256, outputPath, configurationPath) {
   const bytes = readPrivateFile(snapshotPath);
   const configuration = parseJson(readPrivateFile(configurationPath), "Configuration");
-  const bundle = buildSnapshotCandidates(bytes, expectedSha256, configuration, fs.readFileSync(CURRENT_CSS, "utf8"));
+  const bundle = buildSnapshotCandidates(
+    bytes,
+    expectedSha256,
+    configuration,
+    fs.readFileSync(CURRENT_CSS, "utf8"),
+    configuration?.includeWebTypography === true ? fs.readFileSync(CURRENT_TYPOGRAPHY_CSS, "utf8") : undefined
+  );
   const destination = validateSnapshotOutputPath(outputPath, repositoryPaths());
   const rechecked = validateSnapshotOutputPath(destination.output, repositoryPaths());
   if (destination.canonicalParent !== rechecked.canonicalParent) {

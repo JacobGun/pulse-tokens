@@ -64,13 +64,27 @@ otherwise the existing Pulse export validation configuration is used.
 The SHA-256 covers the exact snapshot bytes. A checksum verifies integrity
 against the supplied value, not its authenticity or approval.
 
-After schema, reference, alias-type and color validation, the command builds one model
+After schema, reference, alias-type and color validation, the command builds a color model
 and writes six CSS files and a report in `web`, six XML files under
 `android/values` and `android/values-night` plus an Android report, and one
 Swift file and report in `ios`. The reports contain private IDs, names, aliases
 and resolved values: keep the entire output private, and never upload it to
 this public repository. Existing raw-export commands and candidates are
 unaffected. This generates candidates, not packages or release approval.
+
+To also generate Web typography, set `"includeWebTypography": true` in the
+snapshot candidate configuration. This requires the Typescale and Font theme
+Baseline collections and modes and adds `web/pulse-typography-candidate.css`
+and `web/typography-report.json` to the same private directory. The report
+includes typography validation counts and a comparison with production
+typography CSS. Generation fails before creating the output directory if
+typography validation or rendering fails. With the option omitted or false,
+color-only snapshot behavior is unchanged.
+
+Programmatic callers of `buildSnapshotCandidates` must pass production
+typography CSS as the fifth argument when the option is enabled. The separate
+publication-eligibility and allowlisted package workflows remain color-only;
+the typography option does not approve or package typography for release.
 
 ## Assess publication eligibility
 
@@ -191,6 +205,24 @@ aliases and selected collection modes, and rejects duplicate current Web
 identifiers. The export validator remains responsible for complete configured
 collection and mode coverage; the model does not validate unrelated non-color
 variables or establish production readiness.
+
+## Figma Web typography candidate
+
+`buildPulseTypographyModel(normalized)` produces the model consumed by
+`renderTypographyWebCandidate(model, productionCss)` in
+`src/figma/typography-web-candidate.mjs`. The renderer returns a candidate
+filename, CSS, declarations, and a comparison report in memory; it does not
+write files or modify production typography.
+
+The candidate uses `:root` and `--type-{role-id}-{property}` names. Font
+families must resolve to Inter; weights Regular, Medium, and SemiBold become
+400, 500, and 600. Size, line height, and tracking are emitted in pixels.
+Unsupported fonts and weights fail instead of being substituted.
+
+The comparison reports matching names, expected weight-format differences,
+numeric-format differences, actual value differences, and names present on
+only one side. Candidate-only names do not establish publication approval.
+Keep results derived from private Figma data private.
 
 ## Figma Web color candidates
 

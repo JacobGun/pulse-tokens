@@ -35,14 +35,46 @@ export function renderCandidateCss(theme) {
   return `${selector} {\n${body}\n}\n`;
 }
 
-export function parseCssDeclarations(css) {
+export function parseCssDeclarations(css, { rejectDuplicates = false } = {}) {
   const source = css.replace(/\/\*[\s\S]*?\*\//g, "");
   const declarations = new Map();
+  const names = /(--[\w-]+)\s*:\s*/g;
+  const closing = { ")": "(", "]": "[", "}": "{" };
+  let match;
 
-  for (const match of source.matchAll(/(--[\w-]+)\s*:\s*([^;]+);/g)) {
+  while ((match = names.exec(source)) !== null) {
+    const start = names.lastIndex;
+    const stack = [];
+    let quote = null;
+    let end = start;
+    while (end < source.length) {
+      const character = source[end];
+      if (character === "\\") {
+        end += 2;
+        continue;
+      }
+      if (quote) {
+        if (character === quote) quote = null;
+      } else if (character === '"' || character === "'") {
+        quote = character;
+      } else if (stack.length === 0 && (character === ";" || character === "}")) {
+        break;
+      } else if ("([{".includes(character)) {
+        stack.push(character);
+      } else if (Object.hasOwn(closing, character) && stack.at(-1) === closing[character]) {
+        stack.pop();
+      }
+      end += 1;
+    }
+    if (end >= source.length) break;
+    names.lastIndex = end + 1;
+    if (end === start) continue;
+    if (rejectDuplicates && declarations.has(match[1])) {
+      throw new Error(`Duplicate CSS declaration: ${match[1]}.`);
+    }
     declarations.set(
       match[1],
-      match[2].trim().replace(/\s+/g, " ")
+      source.slice(start, end).trim().replace(/\s+/g, " ")
     );
   }
 

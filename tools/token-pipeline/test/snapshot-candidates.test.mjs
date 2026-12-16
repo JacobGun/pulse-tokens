@@ -4,7 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { createHash } from "node:crypto";
-import { CURRENT_CSS, REPOSITORY_ROOT } from "../src/config.mjs";
+import { CURRENT_CSS, CURRENT_TYPOGRAPHY_CSS, REPOSITORY_ROOT } from "../src/config.mjs";
 import { normalizeLocalVariablesResponse, serializeNormalizedVariables } from "../src/figma/normalizer.mjs";
 import { buildPulseColorModel, PULSE_COLOR_COLLECTION_ID } from "../src/figma/color-model.mjs";
 import { buildFigmaWebCandidates } from "../src/figma/web-candidate.mjs";
@@ -36,6 +36,45 @@ function digest(bytes) {
 function build(snapshot, options = configuration) {
   const bytes = bytesOf(snapshot);
   return buildSnapshotCandidates(bytes, digest(bytes), options, css);
+}
+
+function typographyFixture() {
+  const response = syntheticFixture();
+  const typescaleId = "VariableCollectionId:55064:15508";
+  const fontId = "VariableCollectionId:55064:15502";
+  response.meta.variableCollections[typescaleId] = {
+    id: typescaleId, key: "synthetic-typescale-key", name: "Synthetic typescale",
+    defaultModeId: "55064:2", modes: [{ modeId: "55064:2", name: "Synthetic baseline" }]
+  };
+  response.meta.variableCollections[fontId] = {
+    id: fontId, key: "synthetic-font-key", name: "Synthetic font",
+    defaultModeId: "55064:0", modes: [{ modeId: "55064:0", name: "Synthetic baseline" }]
+  };
+  response.meta.variables["synthetic-font-family"] = {
+    id: "synthetic-font-family", key: "synthetic-font-family-key", name: "Synthetic family",
+    variableCollectionId: fontId, resolvedType: "STRING", valuesByMode: { "55064:0": "Inter" }
+  };
+  for (const [id, property, type, value] of [
+    ["font", "Font", "STRING", { type: "VARIABLE_ALIAS", id: "synthetic-font-family" }],
+    ["weight", "Weight", "STRING", "Regular"],
+    ["size", "Size", "FLOAT", 13],
+    ["tracking", "Tracking", "FLOAT", -0.5],
+    ["line-height", "Line Height", "FLOAT", 19],
+    ["emphasized", "Weight-emphasized", "STRING", "SemiBold"]
+  ]) {
+    const variableId = `synthetic-type-${id}`;
+    response.meta.variables[variableId] = {
+      id: variableId, key: `${variableId}-key`, name: `Static/Synthetic Role/${property}`,
+      variableCollectionId: typescaleId, resolvedType: type, valuesByMode: { "55064:2": value }
+    };
+  }
+  const options = structuredClone(configuration);
+  options.includeWebTypography = true;
+  options.validationConfiguration.collections.push(
+    { id: typescaleId, modeIds: ["55064:2"] },
+    { id: fontId, modeIds: ["55064:0"] }
+  );
+  return { response, options };
 }
 
 function temp(t) {
@@ -167,4 +206,112 @@ test("rejects a junction in the output path", (t) => {
     fs.unlinkSync(link);
     fs.rmdirSync(target);
   }
+});
+
+test("adds an opt-in typography candidate and private validation report", () => {
+  const { response, options } = typographyFixture();
+  const normalized = normalizeLocalVariablesResponse(response);
+  const bytes = bytesOf(normalized);
+  const productionTypography = `:root {
+    --type-synthetic-role-font: "Inter";
+    --type-synthetic-role-weight: Regular;
+    --type-synthetic-role-size: 13px;
+  }`;
+  const bundle = buildSnapshotCandidates(bytes, digest(bytes), options, css, productionTypography);
+  assert.equal(bundle.files.length, 18);
+  assert.deepEqual(bundle, buildSnapshotCandidates(bytes, digest(bytes), options, css, productionTypography));
+  const files = new Map(bundle.files.map(([parts, content]) => [parts.join("/"), content]));
+  assert.match(files.get("web/pulse-typography-candidate.css"), /--type-synthetic-role-tracking: -0\.5px;/);
+  assert.match(files.get("web/pulse-typography-candidate.css"), /--type-synthetic-role-weight-emphasized: 600;/);
+  const report = JSON.parse(files.get("web/typography-report.json"));
+  assert.deepEqual(report.validation, {
+    status: "passed",
+    roleCount: 1,
+    propertyCount: 6,
+    aliasCount: 1,
+    emphasizedRoleCount: 1,
+    collectionModeSelections: {
+      "VariableCollectionId:55064:15508": "55064:2",
+      "VariableCollectionId:55064:15502": "55064:0"
+    }
+  });
+  assert.deepEqual(report.comparison.matchingNames, ["--type-synthetic-role-font", "--type-synthetic-role-size"]);
+  assert.deepEqual(report.comparison.weightFormatDifferingNames, ["--type-synthetic-role-weight"]);
+  assert.equal(report.comparison.candidateOnlyNames.length, 3);
+  assert.equal(report.comparison.differingNames.length, 0);
+  assert.equal(report.comparison.productionOnlyNames.length, 0);
+
+  const colorOnly = buildSnapshotCandidates(bytes, digest(bytes), { ...options, includeWebTypography: false }, css);
+  assert.equal(colorOnly.files.length, 16);
+  for (const [parts, content] of colorOnly.files) assert.equal(files.get(parts.join("/")), content);
+
+  const reordered = structuredClone(response);
+  reordered.meta.variableCollections = Object.fromEntries(Object.entries(reordered.meta.variableCollections).reverse());
+  reordered.meta.variables = Object.fromEntries(Object.entries(reordered.meta.variables).reverse());
+  const reorderedBytes = bytesOf(normalizeLocalVariablesResponse(reordered));
+  assert.deepEqual(buildSnapshotCandidates(reorderedBytes, digest(reorderedBytes), options, css, productionTypography), bundle);
+});
+
+test("rejects invalid opted-in typography and requires the comparison input", () => {
+  const { response, options } = typographyFixture();
+  const original = normalizeLocalVariablesResponse(response);
+  const bytes = bytesOf(original);
+  assert.throws(() => buildSnapshotCandidates(bytes, "0".repeat(64), options, css, ":root {}"), /checksum mismatch/);
+  assert.throws(() => buildSnapshotCandidates(bytes, digest(bytes), { ...options, includeWebTypography: "yes" }, css),
+    /includeWebTypography option must be a boolean/);
+  assert.throws(() => buildSnapshotCandidates(bytes, digest(bytes), options, css),
+    (error) => /Typography candidate generation failed/.test(error.message) && /must be a string/.test(error.cause?.message));
+  const missingProperty = structuredClone(original);
+  const typescale = missingProperty.collections.find(({ id }) => id === "VariableCollectionId:55064:15508");
+  typescale.variables = typescale.variables.filter(({ id }) => id !== "synthetic-type-size");
+  const missingBytes = bytesOf(missingProperty);
+  assert.throws(() => buildSnapshotCandidates(missingBytes, digest(missingBytes), options, css, ":root {}"),
+    (error) => /Typography candidate generation failed/.test(error.message) && /Missing typography property Size/.test(error.cause?.message));
+
+  const invalidWeight = structuredClone(original);
+  invalidWeight.collections.flatMap(({ variables }) => variables).find(({ id }) => id === "synthetic-type-weight")
+    .valuesByMode["55064:2"].value = "Bold";
+  const invalidBytes = bytesOf(invalidWeight);
+  assert.throws(() => buildSnapshotCandidates(invalidBytes, digest(invalidBytes), options, css, ":root {}"),
+    (error) => /Unsupported Web typography weight/.test(error.cause?.message));
+
+  const missingFontCollection = structuredClone(original);
+  missingFontCollection.collections = missingFontCollection.collections.filter(({ id }) => id !== "VariableCollectionId:55064:15502");
+  missingFontCollection.collections.flatMap(({ variables }) => variables).find(({ id }) => id === "synthetic-type-font")
+    .valuesByMode["55064:2"] = { kind: "literal", value: "Inter" };
+  const missingFontOptions = structuredClone(options);
+  missingFontOptions.validationConfiguration.collections = missingFontOptions.validationConfiguration.collections.filter(
+    ({ id }) => id !== "VariableCollectionId:55064:15502"
+  );
+  const missingFontBytes = bytesOf(missingFontCollection);
+  assert.throws(() => buildSnapshotCandidates(missingFontBytes, digest(missingFontBytes), missingFontOptions, css, ":root {}"),
+    (error) => /configured typography collection or mode is missing/.test(error.cause?.message));
+});
+
+test("writes opted-in typography only inside a new private candidate directory", (t) => {
+  const workspace = temp(t);
+  const { response, options } = typographyFixture();
+  const snapshot = bytesOf(normalizeLocalVariablesResponse(response));
+  const input = workspace.file("snapshot.json", snapshot);
+  const config = workspace.file("config.json", JSON.stringify(options));
+  const productionTypography = fs.readFileSync(CURRENT_TYPOGRAPHY_CSS, "utf8");
+  const bundle = buildSnapshotCandidates(snapshot, digest(snapshot), options, css, productionTypography);
+  const output = workspace.trackOutput("typography-candidates", bundle);
+  assert.throws(() => generateSnapshotCandidates(input, "0".repeat(64), output, config), /checksum mismatch/);
+  assert.equal(fs.existsSync(output), false);
+  const invalid = normalizeLocalVariablesResponse(response);
+  invalid.collections.flatMap(({ variables }) => variables).find(({ id }) => id === "synthetic-type-weight")
+    .valuesByMode["55064:2"].value = "Bold";
+  const invalidBytes = bytesOf(invalid);
+  const invalidInput = workspace.file("invalid-snapshot.json", invalidBytes);
+  assert.throws(() => generateSnapshotCandidates(invalidInput, digest(invalidBytes), output, config),
+    /Typography candidate generation failed/);
+  assert.equal(fs.existsSync(output), false);
+  generateSnapshotCandidates(input, digest(snapshot), output, config);
+  for (const [parts, content] of bundle.files) {
+    assert.equal(fs.readFileSync(path.join(output, ...parts), "utf8"), content);
+  }
+  assert.throws(() => generateSnapshotCandidates(input, digest(snapshot), output, config), /already exists/);
+  assert.throws(() => generateSnapshotCandidates(input, digest(snapshot), path.join(REPOSITORY_ROOT, "private-candidates"), config),
+    /outside the repository/);
 });
