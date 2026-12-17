@@ -250,10 +250,52 @@ allowlist solely from the manifest being validated.
 
 This API does not access disk: it cannot detect extra actual files, symlinks,
 private data disguised as an allowed artifact, incorrect file bytes or hashes,
-or whether a revision exists. A future assembly process must independently
-enumerate the actual files, check paths and links, compare the complete
-inventory and recompute each digest. Artifact contents and disclosure also
-require separate review and approval; a valid manifest is not approval.
+or whether a revision exists. Artifact contents and disclosure also require
+separate review and approval; a valid manifest is not approval.
+
+## Private release assembly
+
+The programmatic `assemblePrivateRelease` API in
+`src/figma/release-assembler.mjs` assembles an explicitly selected inventory:
+
+```js
+assemblePrivateRelease({
+  manifest: reviewManifest,
+  allowedPaths: independentlySelectedPaths,
+  webSourceRoot: "C:\\repo\\packages\\tokens",
+  candidateSourceRoot: "C:\\private\\candidate-input",
+  outputPath: "C:\\private\\new-release-candidate"
+});
+```
+
+The manifest is validated before source files are accessed. For `web/...`
+artifacts, the remaining path is read under `webSourceRoot`; `ios/...` and
+`android/...` paths are read under `candidateSourceRoot`. Only roots needed
+by the selected platforms are required. The selected files must match the
+independently supplied exact allowlist and their manifest SHA-256 values.
+Unselected source siblings are not scanned or copied; in particular, reports
+and other private files in a candidate directory are not release inputs.
+
+The absolute output path must be new, outside all repository worktrees and
+selected source roots, and have an existing parent. Symlinks and junctions in
+source paths and output ancestors are rejected. The output preserves each
+artifact path and its exact bytes and adds a deterministic `manifest.json`.
+After writing, the assembler enumerates the output and rechecks its exact
+file inventory, manifest, and artifact digests. Files are created exclusively.
+
+On ordinary write or validation failures, the new output directory is
+removed. If cleanup itself fails or the output directory was replaced, an
+error explicitly reports incomplete cleanup; inspect the specific output
+path before retrying. Abrupt process or system termination can also leave a
+partial directory. Use access-controlled source and output directories and
+Windows ACLs; path and rollback checks assume their ancestors are not
+concurrently replaced.
+
+The assembler does not inspect unselected source files, authenticate a Git
+revision, verify import dependencies, or establish that selected contents are
+safe to disclose. Approval records must remain separate from the manifest;
+assembly is neither release approval nor publication. No distribution or
+publication workflow is provided.
 
 ## Synthetic cross-platform workflow
 
