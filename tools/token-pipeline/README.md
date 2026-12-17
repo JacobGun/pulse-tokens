@@ -87,16 +87,25 @@ collection and mode are required; the option adds
 directory. The report includes validation counts, selected modes, and a
 comparison with production shape CSS. Shape validation or rendering failure
 prevents output directory creation. With the option omitted or false, existing
-outputs are unchanged. Both Web options can be enabled together. The snapshot
+outputs are unchanged. The snapshot
 workflow does not currently provide cross-collection shape alias mode mappings;
 such aliases fail rather than using an inferred mode.
+
+Set `"includeIosXcassets": true` to additionally generate the iOS color
+catalog under `ios/PulseColors.xcassets/` and a private
+`ios/xcassets-report.json` with validation and provenance. The catalog uses
+default light and dark colors only; no increased-contrast variants are emitted.
+With it omitted or false, existing output is unchanged. Generated paths and
+names are validated before the private output directory is created.
+
+All three options can be enabled independently or together.
 
 Programmatic callers of `buildSnapshotCandidates` must pass production
 typography CSS as the fifth argument when typography is enabled and production
 shape CSS as the sixth argument when shape is enabled (use `undefined` for the
 fifth argument if typography is disabled). The separate publication-eligibility
-and allowlisted package workflows remain color-only; neither option approves or
-packages typography or shape for release.
+and allowlisted package workflows are unchanged; these options do not approve
+or package candidates for release.
 
 ## Assess publication eligibility
 
@@ -217,6 +226,26 @@ aliases and selected collection modes, and rejects duplicate current Web
 identifiers. The export validator remains responsible for complete configured
 collection and mode coverage; the model does not validate unrelated non-color
 variables or establish production readiness.
+
+## iOS XCAssets color candidate
+
+`renderIosXcassetsCandidate(model)` in `src/figma/ios-xcassets-candidate.mjs`
+returns in-memory `{ files, report }` from the shared color model. Each file
+has a deterministic relative `path` and JSON `content` under
+`PulseColors.xcassets`; the separate report retains source identity, semantic
+roles, selected modes, aliases and provenance. The renderer itself does not
+write files; the private snapshot workflow can include it by explicit opt-in.
+It does not participate in publication packaging.
+
+Each token and explicitly mapped role gets an ASCII camel-case color set,
+with unqualified universal light-default and dark-luminosity dark-default sRGB
+values. Components are decimal strings without 8-bit quantization. Source names
+must use ASCII letters, digits, spaces, percent signs, underscores, hyphens
+and slash-separated segments; unsafe names and case-insensitive collisions fail.
+No increased-contrast variants are generated. Keep results from private Figma
+data private.
+Apple asset-catalog compilation and color-space behavior require separate
+validation; this is a candidate, not publication approval.
 
 ## Figma Web typography candidate
 
