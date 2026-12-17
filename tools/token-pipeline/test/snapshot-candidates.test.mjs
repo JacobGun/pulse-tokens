@@ -11,7 +11,11 @@ import { buildFigmaWebCandidates } from "../src/figma/web-candidate.mjs";
 import { buildAndroidViewsCandidates } from "../src/figma/android-views-candidate.mjs";
 import { buildIosCandidates } from "../src/figma/ios-candidate.mjs";
 import { syntheticFixture, verifySyntheticBundle } from "../src/figma/synthetic-artifacts.mjs";
-import { buildSnapshotCandidates, generateSnapshotCandidates } from "../src/figma/snapshot-candidates.mjs";
+import {
+  buildSnapshotCandidates,
+  generateSnapshotCandidates,
+  validateCandidatePaths
+} from "../src/figma/snapshot-candidates.mjs";
 
 const modeIds = ["60796:0", "60796:1", "60796:2", "60796:3", "60796:4", "60796:5"];
 const configuration = {
@@ -96,9 +100,7 @@ function temp(t) {
     },
     trackOutput(name, bundle) {
       const output = path.join(root, name);
-      dirs.push(output, path.join(output, "web"), path.join(output, "android"),
-        path.join(output, "android", "values"), path.join(output, "android", "values-night"),
-        path.join(output, "ios"));
+      dirs.push(output, ...validateCandidatePaths(bundle.files).map((parts) => path.join(output, ...parts)));
       for (const [parts] of bundle.files) files.push(path.join(output, ...parts));
       return output;
     }
@@ -314,4 +316,145 @@ test("writes opted-in typography only inside a new private candidate directory",
   assert.throws(() => generateSnapshotCandidates(input, digest(snapshot), output, config), /already exists/);
   assert.throws(() => generateSnapshotCandidates(input, digest(snapshot), path.join(REPOSITORY_ROOT, "private-candidates"), config),
     /outside the repository/);
+});
+
+test("adds deterministic opt-in XCAssets and preserves all existing candidate files", () => {
+  const response = syntheticFixture();
+  const options = { ...configuration, requiredRoles: ["accent"], roleMappings: { accent: "synthetic-alias" } };
+  const snapshot = bytesOf(normalizeLocalVariablesResponse(response));
+  const base = buildSnapshotCandidates(snapshot, digest(snapshot), options, css);
+  const disabled = buildSnapshotCandidates(snapshot, digest(snapshot), { ...options, includeIosXcassets: false }, css);
+  const enabled = buildSnapshotCandidates(snapshot, digest(snapshot), { ...options, includeIosXcassets: true }, css);
+  assert.deepEqual(disabled, base);
+  assert.deepEqual(enabled, buildSnapshotCandidates(snapshot, digest(snapshot), { ...options, includeIosXcassets: true }, css));
+  const files = new Map(enabled.files.map(([parts, content]) => [parts.join("/"), content]));
+  for (const [parts, content] of base.files) assert.equal(files.get(parts.join("/")), content);
+  assert.equal(base.files.length, 16);
+  assert.equal(enabled.files.length, 22);
+  for (const name of ["accent", "syntheticAlias", "syntheticBase", "syntheticTransparent"]) {
+    assert.ok(files.has(`ios/PulseColors.xcassets/${name}.colorset/Contents.json`));
+  }
+  assert.deepEqual(JSON.parse(files.get("ios/PulseColors.xcassets/Contents.json")), {
+    info: { author: "xcode", version: 1 }
+  });
+  const colors = JSON.parse(files.get("ios/PulseColors.xcassets/accent.colorset/Contents.json")).colors;
+  assert.equal(colors.length, 2);
+  assert.equal(colors[0].color.components.red, "0.0");
+  assert.equal(colors[1].color.components.red, "0.3");
+  assert.deepEqual(colors[1].appearances, [{ appearance: "luminosity", value: "dark" }]);
+  const report = JSON.parse(files.get("ios/xcassets-report.json"));
+  assert.equal(report.validation.variableCount, 3);
+  assert.equal(report.assets.length, 4);
+  const role = report.assets.find(({ role: name }) => name === "accent");
+  assert.equal(role.variableId, "synthetic-alias");
+  assert.deepEqual(role.appearances.map(({ modeId }) => modeId), ["60796:0", "60796:3"]);
+  assert.deepEqual(role.appearances[0].aliasChain, ["synthetic-alias", "synthetic-base"]);
+
+  const reordered = structuredClone(response);
+  reordered.meta.variables = Object.fromEntries(Object.entries(reordered.meta.variables).reverse());
+  reordered.meta.variableCollections[PULSE_COLOR_COLLECTION_ID].modes.reverse();
+  const reorderedBytes = bytesOf(normalizeLocalVariablesResponse(reordered));
+  assert.deepEqual(
+    buildSnapshotCandidates(reorderedBytes, digest(reorderedBytes), { ...options, includeIosXcassets: true }, css),
+    enabled
+  );
+});
+
+test("supports XCAssets together with the existing typography opt-in", () => {
+  const { response, options } = typographyFixture();
+  const bytes = bytesOf(normalizeLocalVariablesResponse(response));
+  const typographyCss = ":root {}";
+  const typography = buildSnapshotCandidates(bytes, digest(bytes), options, css, typographyCss);
+  const combined = buildSnapshotCandidates(bytes, digest(bytes), { ...options, includeIosXcassets: true }, css, typographyCss);
+  const combinedFiles = new Map(combined.files.map(([parts, content]) => [parts.join("/"), content]));
+  for (const [parts, content] of typography.files) assert.equal(combinedFiles.get(parts.join("/")), content);
+  assert.ok(combinedFiles.has("ios/PulseColors.xcassets/Contents.json"));
+  assert.ok(combinedFiles.has("ios/xcassets-report.json"));
+});
+
+test("generates XCAssets for synthetic percent names through the snapshot workflow", () => {
+  const response = syntheticFixture();
+  response.meta.variables["synthetic-base"].name = "Synthetic/Tint 37%";
+  const snapshot = bytesOf(normalizeLocalVariablesResponse(response));
+  const options = { ...configuration, includeIosXcassets: true };
+  const bundle = buildSnapshotCandidates(snapshot, digest(snapshot), options, css);
+  const files = new Map(bundle.files.map(([parts, content]) => [parts.join("/"), content]));
+  assert.ok(files.has("ios/PulseColors.xcassets/syntheticTint37.colorset/Contents.json"));
+  const report = JSON.parse(files.get("ios/xcassets-report.json"));
+  const asset = report.assets.find(({ assetName }) => assetName === "syntheticTint37");
+  assert.equal(asset.sourceName, "Synthetic/Tint 37%");
+  assert.equal(asset.appearances[0].provenance[0].name, "Synthetic/Tint 37%");
+});
+
+test("rejects unsafe and colliding generated file paths", () => {
+  const file = (parts) => [parts, "{}"];
+  for (const parts of [
+    ["ios", "..", "escape"],
+    ["ios", "foo/bar"],
+    ["ios", "foo\\bar"],
+    ["ios", "C:", "escape"],
+    ["ios", "CON.colorset", "Contents.json"],
+    ["ios", ".hidden"],
+    ["ios", "trailing."],
+    ["ios", "a".repeat(256)],
+    ["other", "candidate"]
+  ]) {
+    assert.throws(() => validateCandidatePaths([file(parts)]), /Invalid candidate file path/);
+  }
+  for (const paths of [
+    [["ios", "same"], ["ios", "same"]],
+    [["ios", "same"], ["ios", "SAME"]],
+    [["ios", "same"], ["ios", "same", "child"]],
+    [["ios", "Foo", "a"], ["ios", "foo", "b"]]
+  ]) {
+    assert.throws(() => validateCandidatePaths(paths.map(file)), /Duplicate or conflicting candidate file path/);
+  }
+});
+
+test("rejects invalid XCAssets options and names before creating output", (t) => {
+  const workspace = temp(t);
+  const response = syntheticFixture();
+  response.meta.variables["synthetic-base"].name = "Synthetic/Bad?Name";
+  const snapshot = bytesOf(normalizeLocalVariablesResponse(response));
+  const options = { ...configuration, includeIosXcassets: true };
+  assert.throws(() => buildSnapshotCandidates(snapshot, "0".repeat(64), options, css), /checksum mismatch/);
+  assert.throws(() => buildSnapshotCandidates(snapshot, digest(snapshot), { ...options, includeIosXcassets: "yes" }, css),
+    /includeIosXcassets option must be a boolean/);
+  assert.throws(() => buildSnapshotCandidates(snapshot, digest(snapshot), options, css),
+    (error) => /XCAssets candidate generation failed/.test(error.message) && /Invalid XCAssets source name/.test(error.cause?.message));
+  assert.equal(buildSnapshotCandidates(snapshot, digest(snapshot), { ...options, includeIosXcassets: false }, css).files.length, 16);
+  const input = workspace.file("invalid-snapshot.json", snapshot);
+  const config = workspace.file("config.json", JSON.stringify(options));
+  const output = path.join(workspace.root, "must-not-exist");
+  assert.throws(() => generateSnapshotCandidates(input, digest(snapshot), output, config), /XCAssets candidate generation failed/);
+  assert.equal(fs.existsSync(output), false);
+});
+
+test("writes opted-in XCAssets only inside a new private output directory", (t) => {
+  const workspace = temp(t);
+  const snapshot = bytesOf(normalizeLocalVariablesResponse(syntheticFixture()));
+  const options = { ...configuration, includeIosXcassets: true };
+  const input = workspace.file("snapshot.json", snapshot);
+  const config = workspace.file("config.json", JSON.stringify(options));
+  const bundle = buildSnapshotCandidates(snapshot, digest(snapshot), options, css);
+  const output = workspace.trackOutput("xcassets-candidates", bundle);
+  assert.throws(() => generateSnapshotCandidates(input, "0".repeat(64), output, config), /checksum mismatch/);
+  assert.equal(fs.existsSync(output), false);
+  assert.throws(() => generateSnapshotCandidates(input, digest(snapshot), path.join(REPOSITORY_ROOT, "private-xcassets"), config),
+    /outside the repository/);
+  const target = path.join(workspace.root, "target");
+  const link = path.join(workspace.root, "link");
+  fs.mkdirSync(target);
+  fs.symlinkSync(target, link, "junction");
+  try {
+    assert.throws(() => generateSnapshotCandidates(input, digest(snapshot), path.join(link, "candidates"), config),
+      /symlinks or junctions/);
+    assert.deepEqual(fs.readdirSync(target), []);
+  } finally {
+    fs.unlinkSync(link);
+    fs.rmdirSync(target);
+  }
+  generateSnapshotCandidates(input, digest(snapshot), output, config);
+  for (const [parts, content] of bundle.files) assert.equal(fs.readFileSync(path.join(output, ...parts), "utf8"), content);
+  assert.throws(() => generateSnapshotCandidates(input, digest(snapshot), output, config), /already exists/);
 });

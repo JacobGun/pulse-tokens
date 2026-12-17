@@ -11,6 +11,7 @@ import { ANDROID_VIEW_FILES, renderAndroidViewsCandidates } from "./android-view
 import { renderIosCandidates } from "./ios-candidate.mjs";
 import { buildPulseTypographyModel } from "./typography-model.mjs";
 import { renderTypographyWebCandidate } from "./typography-web-candidate.mjs";
+import { renderIosXcassetsCandidate } from "./ios-xcassets-candidate.mjs";
 
 export function readPrivateFile(file) {
   if (typeof file !== "string" || !path.isAbsolute(file)) {
@@ -65,15 +66,60 @@ export function prepareSnapshot(bytes, expectedSha256, configuration) {
   }
 }
 
+export function validateCandidatePaths(files) {
+  if (!Array.isArray(files)) throw new Error("Invalid candidate file list.");
+  const paths = new Map();
+  const directories = new Map();
+  for (const entry of files) {
+    if (
+      !Array.isArray(entry) || entry.length !== 2 ||
+      !Array.isArray(entry[0]) || entry[0].length < 2 ||
+      typeof entry[1] !== "string" ||
+      !["web", "android", "ios"].includes(entry[0][0])
+    ) {
+      throw new Error("Invalid candidate file path.");
+    }
+    const parts = entry[0];
+    for (const part of parts) {
+      if (
+        typeof part !== "string" || part.length > 255 ||
+        !/^[a-zA-Z0-9][a-zA-Z0-9._-]*$/.test(part) || part.endsWith(".") ||
+        /^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(part)
+      ) {
+        throw new Error("Invalid candidate file path.");
+      }
+    }
+    for (let index = 1; index <= parts.length; index += 1) {
+      const current = parts.slice(0, index);
+      const name = current.join("/");
+      const key = name.toLowerCase();
+      const kind = index === parts.length ? "file" : "directory";
+      const previous = paths.get(key);
+      if (previous && (previous.name !== name || previous.kind !== kind || kind === "file")) {
+        throw new Error("Duplicate or conflicting candidate file path.");
+      }
+      paths.set(key, { name, kind });
+      if (kind === "directory") directories.set(key, current);
+    }
+  }
+  return [...directories.values()].sort((left, right) =>
+    left.length - right.length || (left.join("/") < right.join("/") ? -1 : left.join("/") > right.join("/") ? 1 : 0)
+  );
+}
+
 export function buildSnapshotCandidates(bytes, expectedSha256, configuration, currentCss, currentTypographyCss) {
   let baseConfiguration = configuration;
   let includeWebTypography;
+  let includeIosXcassets;
   if (configuration && typeof configuration === "object" && !Array.isArray(configuration)) {
-    ({ includeWebTypography, ...baseConfiguration } = configuration);
+    ({ includeWebTypography, includeIosXcassets, ...baseConfiguration } = configuration);
   }
   const { sha256, normalized, validation, model } = prepareSnapshot(bytes, expectedSha256, baseConfiguration);
   if (includeWebTypography !== undefined && typeof includeWebTypography !== "boolean") {
     throw new Error("The includeWebTypography option must be a boolean.");
+  }
+  if (includeIosXcassets !== undefined && typeof includeIosXcassets !== "boolean") {
+    throw new Error("The includeIosXcassets option must be a boolean.");
   }
   let files;
   try {
@@ -137,6 +183,31 @@ export function buildSnapshotCandidates(bytes, expectedSha256, configuration, cu
       throw new Error("Typography candidate generation failed; check typography modes, values, and Web formatting.", { cause: error });
     }
   }
+  if (includeIosXcassets === true) {
+    try {
+      const xcassets = renderIosXcassetsCandidate(model);
+      if (
+        !Array.isArray(xcassets.files) ||
+        !Array.isArray(xcassets.report?.assets) ||
+        xcassets.files.length !== xcassets.report.assets.length + 1 ||
+        xcassets.files[0]?.path !== "PulseColors.xcassets/Contents.json" ||
+        xcassets.files.slice(1).some(({ path: file }, index) =>
+          typeof file !== "string" ||
+          !/^PulseColors\.xcassets\/[a-zA-Z][a-zA-Z0-9]*\.colorset\/Contents\.json$/.test(file) ||
+          file !== `PulseColors.xcassets/${xcassets.report.assets[index].assetName}.colorset/Contents.json`
+        )
+      ) {
+        throw new Error("Incomplete XCAssets candidate output.");
+      }
+      files.push(
+        ...xcassets.files.map(({ path: file, content }) => [["ios", ...file.split("/")], content]),
+        [["ios", "xcassets-report.json"], `${JSON.stringify({ validation, ...xcassets.report }, null, 2)}\n`]
+      );
+    } catch (error) {
+      throw new Error("XCAssets candidate generation failed; check asset names, roles, and colors.", { cause: error });
+    }
+  }
+  validateCandidatePaths(files);
   return { sha256, files };
 }
 
@@ -155,8 +226,9 @@ export function generateSnapshotCandidates(snapshotPath, expectedSha256, outputP
   if (destination.canonicalParent !== rechecked.canonicalParent) {
     throw new Error("Candidate output parent changed during validation.");
   }
+  const directories = validateCandidatePaths(bundle.files);
   fs.mkdirSync(destination.output, { mode: 0o700 });
-  for (const parts of [["web"], ["android"], ["android", "values"], ["android", "values-night"], ["ios"]]) {
+  for (const parts of directories) {
     fs.mkdirSync(path.join(destination.output, ...parts), { mode: 0o700 });
   }
   for (const [parts, content] of bundle.files) {
