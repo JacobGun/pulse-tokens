@@ -12,6 +12,7 @@ import {
   compareShapeCss,
   renderShapeWebCandidate
 } from "../src/figma/shape-web-candidate.mjs";
+import { renderShapeIosCandidate } from "../src/figma/shape-ios-candidate.mjs";
 
 const expectedCorners = [
   ["None", 0],
@@ -336,4 +337,109 @@ test("renders deterministic CSS and reports regardless of corner order", () => {
   const expected = renderShapeWebCandidate(model, ":root { --shape-corner-full: 1000px; }");
   model.corners.reverse();
   assert.deepEqual(renderShapeWebCandidate(model, ":root { --shape-corner-full: 1000px; }"), expected);
+});
+
+test("renders all ten synthetic corners as public Swift CGFloat constants", () => {
+  const model = buildPulseShapeModel(fixture());
+  const original = structuredClone(model);
+  const result = renderShapeIosCandidate(model);
+  assert.equal(result.file, "PulseCornerRadius.generated.swift");
+  assert.equal(result.swift, [
+    "import CoreGraphics",
+    "",
+    "public enum PulseCornerRadius {",
+    "  public static let extraExtraLarge: CGFloat = 48",
+    "  public static let extraLarge: CGFloat = 28",
+    "  public static let extraLargeIncreased: CGFloat = 32",
+    "  public static let extraSmall: CGFloat = 4",
+    "  public static let full: CGFloat = 1000",
+    "  public static let large: CGFloat = 16",
+    "  public static let largeIncreased: CGFloat = 20",
+    "  public static let medium: CGFloat = 12",
+    "  public static let none: CGFloat = 0",
+    "  public static let small: CGFloat = 8",
+    "}",
+    ""
+  ].join("\n"));
+  assert.equal(result.report.corners.length, 10);
+  assert.deepEqual(model, original);
+});
+
+test("preserves Swift shape source identity, mode selections and complete alias provenance", () => {
+  const data = fixture();
+  addTargetCollection(data);
+  const model = buildPulseShapeModel(data, { modeMappings: { "target-collection": "target-mode" } });
+  const { report } = renderShapeIosCandidate(model);
+  assert.deepEqual(report.source, model.source);
+  assert.equal(report.collectionId, model.collectionId);
+  assert.equal(report.modeId, model.modeId);
+  assert.deepEqual(report.collectionModeSelections, model.collectionModeSelections);
+  for (const corner of model.corners) {
+    const entry = report.corners.find(({ id }) => id === corner.id);
+    assert.equal(entry.variableId, corner.variableId);
+    assert.equal(entry.sourceName, corner.name);
+    assert.equal(entry.resolvedType, corner.resolvedType);
+    assert.equal(entry.value, corner.value);
+    assert.deepEqual(entry.aliasChain, corner.aliasChain);
+    assert.deepEqual(entry.provenance, corner.provenance);
+  }
+  const alias = report.corners.find(({ id }) => id === "none");
+  assert.deepEqual(alias.aliasChain, ["corner-0", "target"]);
+  assert.equal(alias.provenance[1].modeId, "target-mode");
+});
+
+test("rejects incomplete Swift shape provenance", () => {
+  const missingSource = buildPulseShapeModel(fixture());
+  delete missingSource.source;
+  assert.throws(() => renderShapeIosCandidate(missingSource), /Invalid iOS shape source provenance/);
+  const missingHop = buildPulseShapeModel(fixture());
+  missingHop.corners[0].provenance = [];
+  assert.throws(() => renderShapeIosCandidate(missingHop), /Invalid iOS shape provenance/);
+  const mismatchedHop = buildPulseShapeModel(fixture());
+  mismatchedHop.corners[0].provenance[0].variableId = "other";
+  assert.throws(() => renderShapeIosCandidate(mismatchedHop), /Invalid iOS shape provenance/);
+});
+
+test("rejects malformed, reserved and colliding Swift shape identifiers and invalid values", () => {
+  for (const model of [null, {}, { corners: [] }]) {
+    assert.throws(() => renderShapeIosCandidate(model), /iOS shape model must contain corners/);
+  }
+  for (const id of ["", "Extra-small", "bad id", "-small", "small--wide", "2-small", null]) {
+    const model = buildPulseShapeModel(fixture());
+    model.corners[0].id = id;
+    assert.throws(() => renderShapeIosCandidate(model), /Invalid iOS shape identifier/);
+  }
+  for (const id of ["class", "self", "init"]) {
+    const model = buildPulseShapeModel(fixture());
+    model.corners[0].id = id;
+    assert.throws(() => renderShapeIosCandidate(model), /Reserved iOS shape identifier/);
+  }
+  for (const value of [-1, NaN, Infinity, -Infinity, "4", null, {}]) {
+    const model = buildPulseShapeModel(fixture());
+    model.corners[0].value = value;
+    assert.throws(() => renderShapeIosCandidate(model), /Invalid iOS shape value/);
+  }
+  const wrongType = buildPulseShapeModel(fixture());
+  wrongType.corners[0].resolvedType = "STRING";
+  assert.throws(() => renderShapeIosCandidate(wrongType), /Invalid iOS shape value/);
+  const duplicate = buildPulseShapeModel(fixture());
+  duplicate.corners[0].id = "extra-small";
+  duplicate.corners[1].id = "extrasmall";
+  assert.throws(() => renderShapeIosCandidate(duplicate), /Duplicate iOS shape identifier/);
+});
+
+test("renders finite fractional and large Swift values and remains deterministic", () => {
+  const model = buildPulseShapeModel(fixture());
+  model.corners.find(({ id }) => id === "small").value = 1.25;
+  model.corners.find(({ id }) => id === "large").value = 1e20;
+  model.corners.find(({ id }) => id === "medium").value = Number.MIN_VALUE;
+  model.collectionModeSelections["synthetic-extra"] = "synthetic-mode";
+  const result = renderShapeIosCandidate(model);
+  assert.match(result.swift, /small: CGFloat = 1\.25\n/);
+  assert.match(result.swift, /large: CGFloat = 100000000000000000000\.0\n/);
+  assert.match(result.swift, /medium: CGFloat = 5e-324\n/);
+  model.corners.reverse();
+  model.collectionModeSelections = Object.fromEntries(Object.entries(model.collectionModeSelections).reverse());
+  assert.deepEqual(renderShapeIosCandidate(model), result);
+  assert.equal(JSON.stringify(renderShapeIosCandidate(model)), JSON.stringify(result));
 });

@@ -91,6 +91,14 @@ outputs are unchanged. The snapshot
 workflow does not currently provide cross-collection shape alias mode mappings;
 such aliases fail rather than using an inferred mode.
 
+Set `"includeIosShape": true` to generate
+`ios/PulseCornerRadius.generated.swift` and the private provenance report
+`ios/shape-report.json`. This independently requires the Shape Baseline
+collection and mode; it does not require the Web shape CSS comparison input.
+When both shape options are enabled, they use the same validated shape model.
+Invalid shape data or Swift identifiers prevent output directory creation.
+Cross-collection shape alias mode mappings are not supported by this workflow.
+
 Set `"includeIosXcassets": true` to additionally generate the iOS color
 catalog under `ios/PulseColors.xcassets/` and a private
 `ios/xcassets-report.json` with validation and provenance. The catalog uses
@@ -98,7 +106,7 @@ default light and dark colors only; no increased-contrast variants are emitted.
 With it omitted or false, existing output is unchanged. Generated paths and
 names are validated before the private output directory is created.
 
-All three options can be enabled independently or together.
+All four options can be enabled independently or together.
 
 Programmatic callers of `buildSnapshotCandidates` must pass production
 typography CSS as the fifth argument when typography is enabled and production
@@ -297,6 +305,19 @@ matches, numerically equivalent pixel formatting, differing values, and names
 present on only one side. Unsupported value syntax is reported as differing
 rather than assumed equivalent. This is a compatibility diagnostic, not
 publication approval. Keep results derived from private Figma data private.
+
+## Figma iOS Swift shape candidate
+
+`renderShapeIosCandidate(model)` in `src/figma/shape-ios-candidate.mjs`
+returns a Swift filename, source, and separate provenance report in memory.
+The snapshot workflow can write these to a private directory by explicit
+opt-in. It does not modify color candidates or participate in publication.
+The source exposes `public` camel-case `CGFloat` constants in
+`PulseCornerRadius`; values remain numeric, including 1000 for full. Invalid
+values, reserved Swift identifiers, and case-insensitive naming collisions
+fail. The report retains source identity, mode selections, aliases, and per-hop
+provenance and must remain private. Apple SDK compilation requires separate
+validation.
 
 ## Figma Web color candidates
 

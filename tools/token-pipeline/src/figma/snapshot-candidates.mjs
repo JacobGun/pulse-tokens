@@ -13,6 +13,7 @@ import { buildPulseTypographyModel } from "./typography-model.mjs";
 import { renderTypographyWebCandidate } from "./typography-web-candidate.mjs";
 import { buildPulseShapeModel } from "./shape-model.mjs";
 import { renderShapeWebCandidate } from "./shape-web-candidate.mjs";
+import { renderShapeIosCandidate } from "./shape-ios-candidate.mjs";
 import { renderIosXcassetsCandidate } from "./ios-xcassets-candidate.mjs";
 
 export function readPrivateFile(file) {
@@ -113,9 +114,10 @@ export function buildSnapshotCandidates(bytes, expectedSha256, configuration, cu
   let baseConfiguration = configuration;
   let includeWebTypography;
   let includeWebShape;
+  let includeIosShape;
   let includeIosXcassets;
   if (configuration && typeof configuration === "object" && !Array.isArray(configuration)) {
-    ({ includeWebTypography, includeWebShape, includeIosXcassets, ...baseConfiguration } = configuration);
+    ({ includeWebTypography, includeWebShape, includeIosShape, includeIosXcassets, ...baseConfiguration } = configuration);
   }
   const { sha256, normalized, validation, model } = prepareSnapshot(bytes, expectedSha256, baseConfiguration);
   if (includeWebTypography !== undefined && typeof includeWebTypography !== "boolean") {
@@ -123,6 +125,9 @@ export function buildSnapshotCandidates(bytes, expectedSha256, configuration, cu
   }
   if (includeWebShape !== undefined && typeof includeWebShape !== "boolean") {
     throw new Error("The includeWebShape option must be a boolean.");
+  }
+  if (includeIosShape !== undefined && typeof includeIosShape !== "boolean") {
+    throw new Error("The includeIosShape option must be a boolean.");
   }
   if (includeIosXcassets !== undefined && typeof includeIosXcassets !== "boolean") {
     throw new Error("The includeIosXcassets option must be a boolean.");
@@ -189,9 +194,10 @@ export function buildSnapshotCandidates(bytes, expectedSha256, configuration, cu
       throw new Error("Typography candidate generation failed; check typography modes, values, and Web formatting.", { cause: error });
     }
   }
+  let shapeModel;
   if (includeWebShape === true) {
     try {
-      const shapeModel = buildPulseShapeModel(normalized);
+      shapeModel = buildPulseShapeModel(normalized);
       const shape = renderShapeWebCandidate(shapeModel, currentShapeCss);
       if (shape.file !== "pulse-shape-candidate.css" || typeof shape.css !== "string") {
         throw new Error("Incomplete Web shape candidate output.");
@@ -211,6 +217,21 @@ export function buildSnapshotCandidates(bytes, expectedSha256, configuration, cu
       );
     } catch (error) {
       throw new Error("Shape candidate generation failed; check shape modes, values, and Web formatting.", { cause: error });
+    }
+  }
+  if (includeIosShape === true) {
+    try {
+      if (!shapeModel) shapeModel = buildPulseShapeModel(normalized);
+      const shape = renderShapeIosCandidate(shapeModel);
+      if (shape.file !== "PulseCornerRadius.generated.swift" || typeof shape.swift !== "string" || !shape.report) {
+        throw new Error("Incomplete iOS shape candidate output.");
+      }
+      files.push(
+        [["ios", shape.file], shape.swift],
+        [["ios", "shape-report.json"], `${JSON.stringify({ validation, ...shape.report }, null, 2)}\n`]
+      );
+    } catch (error) {
+      throw new Error("iOS shape candidate generation failed; check shape modes, values, and Swift identifiers.", { cause: error });
     }
   }
   if (includeIosXcassets === true) {
