@@ -31,6 +31,14 @@ export const CURRENT_TYPOGRAPHY_CSS = path.join(
   "typography.css"
 );
 
+export const CURRENT_SHAPE_CSS = path.join(
+  REPOSITORY_ROOT,
+  "packages",
+  "tokens",
+  "src",
+  "shape.css"
+);
+
 export const CANDIDATE_DIRECTORY = path.join(
   PIPELINE_ROOT,
   ".generated",

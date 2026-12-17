@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { createHash } from "node:crypto";
 import { pathToFileURL } from "node:url";
-import { CURRENT_CSS, CURRENT_TYPOGRAPHY_CSS } from "../config.mjs";
+import { CURRENT_CSS, CURRENT_SHAPE_CSS, CURRENT_TYPOGRAPHY_CSS } from "../config.mjs";
 import { validateSnapshot } from "./snapshot-validator.mjs";
 import { assertNoLinks, repositoryPaths, validateSnapshotOutputPath } from "./snapshot-cli.mjs";
 import { buildPulseColorModel } from "./color-model.mjs";
@@ -11,6 +11,9 @@ import { ANDROID_VIEW_FILES, renderAndroidViewsCandidates } from "./android-view
 import { renderIosCandidates } from "./ios-candidate.mjs";
 import { buildPulseTypographyModel } from "./typography-model.mjs";
 import { renderTypographyWebCandidate } from "./typography-web-candidate.mjs";
+import { buildPulseShapeModel } from "./shape-model.mjs";
+import { renderShapeWebCandidate } from "./shape-web-candidate.mjs";
+import { renderShapeIosCandidate } from "./shape-ios-candidate.mjs";
 import { renderIosXcassetsCandidate } from "./ios-xcassets-candidate.mjs";
 
 export function readPrivateFile(file) {
@@ -107,16 +110,24 @@ export function validateCandidatePaths(files) {
   );
 }
 
-export function buildSnapshotCandidates(bytes, expectedSha256, configuration, currentCss, currentTypographyCss) {
+export function buildSnapshotCandidates(bytes, expectedSha256, configuration, currentCss, currentTypographyCss, currentShapeCss) {
   let baseConfiguration = configuration;
   let includeWebTypography;
+  let includeWebShape;
+  let includeIosShape;
   let includeIosXcassets;
   if (configuration && typeof configuration === "object" && !Array.isArray(configuration)) {
-    ({ includeWebTypography, includeIosXcassets, ...baseConfiguration } = configuration);
+    ({ includeWebTypography, includeWebShape, includeIosShape, includeIosXcassets, ...baseConfiguration } = configuration);
   }
   const { sha256, normalized, validation, model } = prepareSnapshot(bytes, expectedSha256, baseConfiguration);
   if (includeWebTypography !== undefined && typeof includeWebTypography !== "boolean") {
     throw new Error("The includeWebTypography option must be a boolean.");
+  }
+  if (includeWebShape !== undefined && typeof includeWebShape !== "boolean") {
+    throw new Error("The includeWebShape option must be a boolean.");
+  }
+  if (includeIosShape !== undefined && typeof includeIosShape !== "boolean") {
+    throw new Error("The includeIosShape option must be a boolean.");
   }
   if (includeIosXcassets !== undefined && typeof includeIosXcassets !== "boolean") {
     throw new Error("The includeIosXcassets option must be a boolean.");
@@ -183,6 +194,46 @@ export function buildSnapshotCandidates(bytes, expectedSha256, configuration, cu
       throw new Error("Typography candidate generation failed; check typography modes, values, and Web formatting.", { cause: error });
     }
   }
+  let shapeModel;
+  if (includeWebShape === true) {
+    try {
+      shapeModel = buildPulseShapeModel(normalized);
+      const shape = renderShapeWebCandidate(shapeModel, currentShapeCss);
+      if (shape.file !== "pulse-shape-candidate.css" || typeof shape.css !== "string") {
+        throw new Error("Incomplete Web shape candidate output.");
+      }
+      const shapeReport = {
+        validation: {
+          status: "passed",
+          cornerCount: shapeModel.corners.length,
+          aliasCount: shapeModel.corners.filter(({ aliasChain }) => aliasChain.length > 1).length,
+          collectionModeSelections: shapeModel.collectionModeSelections
+        },
+        comparison: shape.report.comparison
+      };
+      files.push(
+        [["web", "pulse-shape-candidate.css"], shape.css],
+        [["web", "shape-report.json"], `${JSON.stringify(shapeReport, null, 2)}\n`]
+      );
+    } catch (error) {
+      throw new Error("Shape candidate generation failed; check shape modes, values, and Web formatting.", { cause: error });
+    }
+  }
+  if (includeIosShape === true) {
+    try {
+      if (!shapeModel) shapeModel = buildPulseShapeModel(normalized);
+      const shape = renderShapeIosCandidate(shapeModel);
+      if (shape.file !== "PulseCornerRadius.generated.swift" || typeof shape.swift !== "string" || !shape.report) {
+        throw new Error("Incomplete iOS shape candidate output.");
+      }
+      files.push(
+        [["ios", shape.file], shape.swift],
+        [["ios", "shape-report.json"], `${JSON.stringify({ validation, ...shape.report }, null, 2)}\n`]
+      );
+    } catch (error) {
+      throw new Error("iOS shape candidate generation failed; check shape modes, values, and Swift identifiers.", { cause: error });
+    }
+  }
   if (includeIosXcassets === true) {
     try {
       const xcassets = renderIosXcassetsCandidate(model);
@@ -219,7 +270,8 @@ export function generateSnapshotCandidates(snapshotPath, expectedSha256, outputP
     expectedSha256,
     configuration,
     fs.readFileSync(CURRENT_CSS, "utf8"),
-    configuration?.includeWebTypography === true ? fs.readFileSync(CURRENT_TYPOGRAPHY_CSS, "utf8") : undefined
+    configuration?.includeWebTypography === true ? fs.readFileSync(CURRENT_TYPOGRAPHY_CSS, "utf8") : undefined,
+    configuration?.includeWebShape === true ? fs.readFileSync(CURRENT_SHAPE_CSS, "utf8") : undefined
   );
   const destination = validateSnapshotOutputPath(outputPath, repositoryPaths());
   const rechecked = validateSnapshotOutputPath(destination.output, repositoryPaths());
