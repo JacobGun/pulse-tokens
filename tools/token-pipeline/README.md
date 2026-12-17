@@ -194,6 +194,67 @@ exclusive; a failure may leave partial files in the new directory, which the
 error reports. The manifest is written last. No files are automatically
 deleted and no upload or publication is performed.
 
+## Release manifest validation
+
+The standalone, pure `validateReleaseManifest(manifest, allowedPaths)` API in
+`src/figma/release-manifest.mjs` validates a release manifest and returns a
+copy, or throws an error. It does not create, approve, or publish a release.
+Its version 1 schema contains exactly these fields:
+
+```js
+{
+  schemaVersion: 1,
+  releaseVersion: "0.1.0",
+  sourceRevision: "<full-git-commit-sha>",
+  artifacts: [{
+    platform: "web",
+    path: "web/index.css",
+    format: "css",
+    sha256: "<lowercase-64-character-sha256>"
+  }]
+}
+```
+
+`releaseVersion` must be a SemVer version. `sourceRevision` must be a full
+40- or 64-digit hexadecimal Git commit SHA. `artifacts` must be non-empty and
+sorted by path in ascending, case-sensitive code-unit order. Each path must
+be a safe, normalized relative path using forward slashes; duplicate and
+case-insensitively colliding paths are rejected. The SHA-256 must be lowercase
+hexadecimal. Unknown fields, including approval status, are rejected.
+
+The following paths are the entire supported release path policy:
+
+| Platform | Format | Path |
+| --- | --- | --- |
+| web | css | `web/index.css` |
+| web | css | `web/src/pulse-light.css` |
+| web | css | `web/src/mappings/pulse-m3-mapping.css` |
+| web | css | `web/src/shape.css` |
+| ios | swift | `ios/PulseCornerRadius.generated.swift` |
+| ios | xcassets-json | `ios/PulseColors.xcassets/Contents.json` |
+| ios | xcassets-json | `ios/PulseColors.xcassets/<asset>.colorset/Contents.json` |
+| android | android-xml | `android/values/colors.generated.xml` |
+| android | android-xml | `android/values-night/colors.generated.xml` |
+
+Each `<asset>` must be a safe XCAssets identifier: it starts with an ASCII
+letter and contains only ASCII letters and digits. Windows reserved device
+names and segments over 255 characters are rejected. Private snapshots,
+credentials, provenance and validation reports, temporary files, typography,
+and experimental outputs are outside this policy.
+
+`allowedPaths` is a non-empty array of exact, independently selected release
+paths. It must list every intended artifact, including each individual
+colorset file; its order does not matter. The manifest paths must match it
+exactly, and the fixed policy above still applies. Do not derive the trusted
+allowlist solely from the manifest being validated.
+
+This API does not access disk: it cannot detect extra actual files, symlinks,
+private data disguised as an allowed artifact, incorrect file bytes or hashes,
+or whether a revision exists. A future assembly process must independently
+enumerate the actual files, check paths and links, compare the complete
+inventory and recompute each digest. Artifact contents and disclosure also
+require separate review and approval; a valid manifest is not approval.
+
 ## Synthetic cross-platform workflow
 
 The manually triggered **Synthetic platform candidates** GitHub Actions
