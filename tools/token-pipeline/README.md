@@ -570,9 +570,9 @@ fixture. Changes to the public contract require a separately reviewed change
 to the snapshot and tests; the version is intentionally pinned as part of this
 baseline. The strict parser covers the current CSS subset, not arbitrary CSS.
 
-The fixture intentionally records `var(--schemes-Secondary)`. This is an
-existing case-sensitive mapping defect, not approved behavior; correcting it
-requires a separate reviewed compatibility change.
+The fixture records the active navigation label mapping to
+`var(--schemes-on-secondary-container)`, matching the case-sensitive Light
+snapshot token.
 
 ## Browser theme validation
 
@@ -594,8 +594,9 @@ repository to local processes, so do not use a public bind address.
 
 The page shows pass/fail results for the 373-property production snapshot,
 default Light before and after loading candidates, all six root modes, nested
-and sibling scopes, inheritance, overrides, and M3 behavior. It documents the
-existing unresolved `--schemes-Secondary` reference and demonstrates a scoped
-mapping redeclaration only within a temporary test element. Two representative
-text/background pairs are checked against 4.5:1 in each mode; this is not a
-full accessibility assessment or approval of any candidate for production.
+and sibling scopes, inheritance, overrides, and M3 behavior. It verifies the
+active navigation label mapping in root and existing nested theme scopes and
+demonstrates a scoped mapping redeclaration only within a temporary test
+element. Two representative text/background pairs are checked against 4.5:1
+in each mode; this is not a full accessibility assessment or approval of any
+candidate for production.

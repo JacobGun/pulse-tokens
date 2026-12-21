@@ -163,7 +163,7 @@
     var(--schemes-secondary-container);
 
   --m3e-nav-item-active-label-text-color:
-    var(--schemes-Secondary);
+    var(--schemes-on-secondary-container);
 
   --m3e-nav-item-active-icon-color:
     var(--schemes-on-secondary-container);
