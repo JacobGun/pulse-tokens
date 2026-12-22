@@ -4,6 +4,7 @@ const PLATFORMS = new Set(["web", "ios", "android"]);
 const FORMATS = new Set(["css", "xcassets-json", "swift", "android-xml"]);
 const FIXED_PATHS = new Map([
   ["web/index.css", ["web", "css"]],
+  ["web/src/pulse-dark.css", ["web", "css"]],
   ["web/src/pulse-light.css", ["web", "css"]],
   ["web/src/mappings/pulse-m3-mapping.css", ["web", "css"]],
   ["web/src/shape.css", ["web", "css"]],

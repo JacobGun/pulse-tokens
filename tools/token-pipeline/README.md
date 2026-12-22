@@ -276,6 +276,7 @@ The following paths are the entire supported release path policy:
 | Platform | Format | Path |
 | --- | --- | --- |
 | web | css | `web/index.css` |
+| web | css | `web/src/pulse-dark.css` |
 | web | css | `web/src/pulse-light.css` |
 | web | css | `web/src/mappings/pulse-m3-mapping.css` |
 | web | css | `web/src/shape.css` |
@@ -284,6 +285,9 @@ The following paths are the entire supported release path policy:
 | ios | xcassets-json | `ios/PulseColors.xcassets/<asset>.colorset/Contents.json` |
 | android | android-xml | `android/values/colors.generated.xml` |
 | android | android-xml | `android/values-night/colors.generated.xml` |
+
+RC.2 does not contain Web Dark CSS. RC.3 is planned to include it; this
+path policy permits it but does not require it for any release version.
 
 Each `<asset>` must be a safe XCAssets identifier: it starts with an ASCII
 letter and contains only ASCII letters and digits. Windows reserved device

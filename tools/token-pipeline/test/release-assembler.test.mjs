@@ -26,6 +26,7 @@ function fixture(t) {
     ["ios", "ios/PulseCornerRadius.generated.swift", "swift", Buffer.from("synthetic swift\n")],
     ["web", "web/index.css", "css", Buffer.from([0x40, 0x00, 0xff, 0x0d, 0x0a])],
     ["web", "web/src/mappings/pulse-m3-mapping.css", "css", Buffer.from("mapping\n")],
+    ["web", "web/src/pulse-dark.css", "css", Buffer.from("dark\r\n")],
     ["web", "web/src/pulse-light.css", "css", Buffer.from("light\n")],
     ["web", "web/src/shape.css", "css", Buffer.from("shape\n")]
   ];
@@ -98,6 +99,19 @@ test("rejects missing files and checksum mismatches before creating output", (t)
   assert.equal(fs.existsSync(options.outputPath), false);
   fs.unlinkSync(target);
   assert.throws(() => assemblePrivateRelease(options), /ENOENT/);
+  assert.equal(fs.existsSync(options.outputPath), false);
+});
+
+test("rejects a missing or mismatched Web Dark source before creating output", (t) => {
+  const { options, source } = fixture(t);
+  const target = source("web", "web/src/pulse-dark.css");
+  fs.writeFileSync(target, "different");
+  assert.throws(() => assemblePrivateRelease(options), /Artifact SHA-256 mismatch: web\/src\/pulse-dark\.css/);
+  assert.equal(fs.existsSync(options.outputPath), false);
+  fs.unlinkSync(target);
+  assert.throws(() => assemblePrivateRelease(options), (error) =>
+    error.code === "ENOENT" && error.path === target
+  );
   assert.equal(fs.existsSync(options.outputPath), false);
 });
 
