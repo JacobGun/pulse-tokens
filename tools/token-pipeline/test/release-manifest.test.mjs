@@ -40,6 +40,34 @@ test("validates the supported Web, iOS and Android paths and returns a determini
   }
 });
 
+test("accepts Web Dark without changing the existing RC.2 inventory", () => {
+  const dark = ["web", "web/src/pulse-dark.css", "css"];
+  const rc2 = fixture();
+  rc2.manifest.releaseVersion = "0.1.0-rc.2";
+  assert.deepEqual(validateReleaseManifest(rc2.manifest, rc2.allowlist), rc2.manifest);
+
+  const rc3 = fixture([...paths.slice(0, 7), dark, ...paths.slice(7)]);
+  rc3.manifest.releaseVersion = "0.1.0-rc.3";
+  assert.deepEqual(validateReleaseManifest(rc3.manifest, rc3.allowlist), rc3.manifest);
+});
+
+test("enforces Web Dark platform, format, uniqueness and ordering", () => {
+  const dark = ["web", "web/src/pulse-dark.css", "css"];
+  const { manifest, allowlist } = fixture([dark]);
+  for (const overrides of [{ platform: "ios" }, { format: "swift" }]) {
+    const invalid = { ...manifest, artifacts: [{ ...manifest.artifacts[0], ...overrides }] };
+    assert.throws(() => validateReleaseManifest(invalid, allowlist), /platform and format must match/);
+  }
+  assert.throws(() => validateReleaseManifest({
+    ...manifest, artifacts: [manifest.artifacts[0], manifest.artifacts[0]]
+  }, allowlist), /Duplicate or case-colliding artifact paths/);
+
+  const unordered = fixture([["web", "web/src/pulse-light.css", "css"], dark]);
+  assert.throws(() => validateReleaseManifest(unordered.manifest, unordered.allowlist), /ordered by path/);
+  const unknown = fixture([["web", "web/src/pulse-unknown.css", "css"]]);
+  assert.throws(() => validateReleaseManifest(unknown.manifest, unknown.allowlist), /not supported by the release policy/);
+});
+
 test("accepts SemVer prereleases and build metadata and full SHA-1 or SHA-256 revisions", () => {
   const { manifest, allowlist } = fixture();
   for (const version of ["0.0.0", "1.2.3-alpha.1+build.001", "2.0.0-0", "2.0.0-01a"]) {
