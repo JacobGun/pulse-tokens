@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import {
   parseImports,
@@ -112,6 +113,26 @@ test("snapshot preserves all 373 unique public properties and exact ordered valu
   assert.equal(mapping.length, 46);
   assert.equal(new Set([...light, ...mapping].map(({ name }) => name)).size, 373);
   assertContract(readProduction());
+});
+
+test("RC.3 Dark allowlist matches the frozen Light contract", () => {
+  const bytes = readFileSync(new URL("../contracts/web-dark-rc3.txt", import.meta.url));
+  const text = bytes.toString("utf8");
+  assert.match(text, /^(?:--[a-z0-9]+(?:-[a-z0-9]+)*\n)+$/);
+  const names = text.slice(0, -1).split("\n");
+  assert.equal(names.length, 326);
+  assert.equal(new Set(names).size, 326);
+  assert.deepStrictEqual(names, [...names].sort());
+
+  const lightNames = declarations(parseStylesheet(fixture.stylesheets[lightPath], lightPath))
+    .map(({ name }) => name);
+  assert.ok(lightNames.includes("--neutral-85"));
+  assert.deepStrictEqual(names, lightNames.filter((name) => name !== "--neutral-85").sort());
+  assert.ok(!names.some((name) => /^--(?:category|chart|priority)-colors-/.test(name)));
+  assert.equal(
+    createHash("sha256").update(bytes).digest("hex"),
+    "c28fc306afb3cdba182b9e3fe86721670876411001a063d700c06e273dbebd5c"
+  );
 });
 
 test("legacy neutral-85 and active navigation mapping use valid case-sensitive references", () => {
