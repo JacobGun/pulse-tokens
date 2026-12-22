@@ -114,16 +114,16 @@ test("snapshot preserves all 373 unique public properties and exact ordered valu
   assertContract(readProduction());
 });
 
-test("legacy neutral-85 and case-sensitive M3 reference remain unchanged", () => {
+test("legacy neutral-85 and active navigation mapping use valid case-sensitive references", () => {
   const actual = parseContract(readProduction());
   const light = declarations(actual.stylesheets[lightPath]);
   const mapping = declarations(actual.stylesheets[mappingPath]);
   assert.equal(light.find(({ name }) => name === "--neutral-85").value, "#d5d4d4");
   assert.equal(
     mapping.find(({ name }) => name === "--m3e-nav-item-active-label-text-color").value,
-    "var(--schemes-Secondary)"
+    "var(--schemes-on-secondary-container)"
   );
-  assert.ok(light.some(({ name }) => name === "--schemes-secondary"));
+  assert.ok(light.some(({ name }) => name === "--schemes-on-secondary-container"));
   assert.ok(!light.some(({ name }) => name === "--schemes-Secondary"));
 });
 
@@ -158,7 +158,12 @@ for (const [name, path, from, to, message] of [
   ["changed value", lightPath, "--neutral-85: #d5d4d4;", "--neutral-85: #000000;", /ordered declarations/],
   ["duplicate declaration", lightPath, "  --neutral-85: #d5d4d4;", "  --neutral-85: #d5d4d4;\n  --neutral-85: #d5d4d4;", /duplicate declaration --neutral-85/],
   ["changed selector", lightPath, ":root {", ":host {", /selectors and ordered declarations/],
-  ["changed var reference", mappingPath, "var(--schemes-Secondary)", "var(--schemes-secondary)", /ordered declarations/]
+  [
+    "changed var reference", mappingPath,
+    "  --m3e-nav-item-active-label-text-color:\n    var(--schemes-on-secondary-container);",
+    "  --m3e-nav-item-active-label-text-color:\n    var(--schemes-secondary);",
+    /ordered declarations/
+  ]
 ]) {
   test(`${name} mutation fails the contract`, () => {
     assert.throws(() => assertContract(mutateStylesheet(path, from, to)), message);

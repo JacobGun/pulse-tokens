@@ -194,6 +194,109 @@ exclusive; a failure may leave partial files in the new directory, which the
 error reports. The manifest is written last. No files are automatically
 deleted and no upload or publication is performed.
 
+## Release manifest validation
+
+The standalone, pure `validateReleaseManifest(manifest, allowedPaths)` API in
+`src/figma/release-manifest.mjs` validates a release manifest and returns a
+copy, or throws an error. It does not create, approve, or publish a release.
+Its version 1 schema contains exactly these fields:
+
+```js
+{
+  schemaVersion: 1,
+  releaseVersion: "0.1.0",
+  sourceRevision: "<full-git-commit-sha>",
+  artifacts: [{
+    platform: "web",
+    path: "web/index.css",
+    format: "css",
+    sha256: "<lowercase-64-character-sha256>"
+  }]
+}
+```
+
+`releaseVersion` must be a SemVer version. `sourceRevision` must be a full
+40- or 64-digit hexadecimal Git commit SHA. `artifacts` must be non-empty and
+sorted by path in ascending, case-sensitive code-unit order. Each path must
+be a safe, normalized relative path using forward slashes; duplicate and
+case-insensitively colliding paths are rejected. The SHA-256 must be lowercase
+hexadecimal. Unknown fields, including approval status, are rejected.
+
+The following paths are the entire supported release path policy:
+
+| Platform | Format | Path |
+| --- | --- | --- |
+| web | css | `web/index.css` |
+| web | css | `web/src/pulse-light.css` |
+| web | css | `web/src/mappings/pulse-m3-mapping.css` |
+| web | css | `web/src/shape.css` |
+| ios | swift | `ios/PulseCornerRadius.generated.swift` |
+| ios | xcassets-json | `ios/PulseColors.xcassets/Contents.json` |
+| ios | xcassets-json | `ios/PulseColors.xcassets/<asset>.colorset/Contents.json` |
+| android | android-xml | `android/values/colors.generated.xml` |
+| android | android-xml | `android/values-night/colors.generated.xml` |
+
+Each `<asset>` must be a safe XCAssets identifier: it starts with an ASCII
+letter and contains only ASCII letters and digits. Windows reserved device
+names and segments over 255 characters are rejected. Private snapshots,
+credentials, provenance and validation reports, temporary files, typography,
+and experimental outputs are outside this policy.
+
+`allowedPaths` is a non-empty array of exact, independently selected release
+paths. It must list every intended artifact, including each individual
+colorset file; its order does not matter. The manifest paths must match it
+exactly, and the fixed policy above still applies. Do not derive the trusted
+allowlist solely from the manifest being validated.
+
+This API does not access disk: it cannot detect extra actual files, symlinks,
+private data disguised as an allowed artifact, incorrect file bytes or hashes,
+or whether a revision exists. Artifact contents and disclosure also require
+separate review and approval; a valid manifest is not approval.
+
+## Private release assembly
+
+The programmatic `assemblePrivateRelease` API in
+`src/figma/release-assembler.mjs` assembles an explicitly selected inventory:
+
+```js
+assemblePrivateRelease({
+  manifest: reviewManifest,
+  allowedPaths: independentlySelectedPaths,
+  webSourceRoot: "C:\\repo\\packages\\tokens",
+  candidateSourceRoot: "C:\\private\\candidate-input",
+  outputPath: "C:\\private\\new-release-candidate"
+});
+```
+
+The manifest is validated before source files are accessed. For `web/...`
+artifacts, the remaining path is read under `webSourceRoot`; `ios/...` and
+`android/...` paths are read under `candidateSourceRoot`. Only roots needed
+by the selected platforms are required. The selected files must match the
+independently supplied exact allowlist and their manifest SHA-256 values.
+Unselected source siblings are not scanned or copied; in particular, reports
+and other private files in a candidate directory are not release inputs.
+
+The absolute output path must be new, outside all repository worktrees and
+selected source roots, and have an existing parent. Symlinks and junctions in
+source paths and output ancestors are rejected. The output preserves each
+artifact path and its exact bytes and adds a deterministic `manifest.json`.
+After writing, the assembler enumerates the output and rechecks its exact
+file inventory, manifest, and artifact digests. Files are created exclusively.
+
+On ordinary write or validation failures, the new output directory is
+removed. If cleanup itself fails or the output directory was replaced, an
+error explicitly reports incomplete cleanup; inspect the specific output
+path before retrying. Abrupt process or system termination can also leave a
+partial directory. Use access-controlled source and output directories and
+Windows ACLs; path and rollback checks assume their ancestors are not
+concurrently replaced.
+
+The assembler does not inspect unselected source files, authenticate a Git
+revision, verify import dependencies, or establish that selected contents are
+safe to disclose. Approval records must remain separate from the manifest;
+assembly is neither release approval nor publication. No distribution or
+publication workflow is provided.
+
 ## Synthetic cross-platform workflow
 
 The manually triggered **Synthetic platform candidates** GitHub Actions
@@ -467,9 +570,9 @@ fixture. Changes to the public contract require a separately reviewed change
 to the snapshot and tests; the version is intentionally pinned as part of this
 baseline. The strict parser covers the current CSS subset, not arbitrary CSS.
 
-The fixture intentionally records `var(--schemes-Secondary)`. This is an
-existing case-sensitive mapping defect, not approved behavior; correcting it
-requires a separate reviewed compatibility change.
+The fixture records the active navigation label mapping to
+`var(--schemes-on-secondary-container)`, matching the case-sensitive Light
+snapshot token.
 
 ## Browser theme validation
 
@@ -491,8 +594,9 @@ repository to local processes, so do not use a public bind address.
 
 The page shows pass/fail results for the 373-property production snapshot,
 default Light before and after loading candidates, all six root modes, nested
-and sibling scopes, inheritance, overrides, and M3 behavior. It documents the
-existing unresolved `--schemes-Secondary` reference and demonstrates a scoped
-mapping redeclaration only within a temporary test element. Two representative
-text/background pairs are checked against 4.5:1 in each mode; this is not a
-full accessibility assessment or approval of any candidate for production.
+and sibling scopes, inheritance, overrides, and M3 behavior. It verifies the
+active navigation label mapping in root and existing nested theme scopes and
+demonstrates a scoped mapping redeclaration only within a temporary test
+element. Two representative text/background pairs are checked against 4.5:1
+in each mode; this is not a full accessibility assessment or approval of any
+candidate for production.

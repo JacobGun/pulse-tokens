@@ -107,14 +107,8 @@ async function baselineContract() {
     const match = /^var\((--[a-zA-Z0-9_-]+)\)$/.exec(declaration.value);
     assert(match, `Unsupported snapshot mapping ${declaration.name}`);
     const target = match[1];
-    if (target === "--schemes-Secondary") {
-      equal(declaration.name, "--m3e-nav-item-active-label-text-color", "Known defect mapping");
-      assert(!light.has(target), "The known case-sensitive defect has changed");
-      expected.set(declaration.name, "");
-    } else {
-      assert(light.has(target), `Missing snapshot mapping target ${target}`);
-      expected.set(declaration.name, light.get(target));
-    }
+    assert(light.has(target), `Missing snapshot mapping target ${target}`);
+    expected.set(declaration.name, light.get(target));
   }
   equal(expected.size, 373, "Public snapshot count");
   return { expected, light };
@@ -232,6 +226,11 @@ async function main() {
           ["--schemes-surface", mode.surface],
           ["--schemes-on-surface", mode.onSurface]
         ]) assertColor(root, name, expectedColor);
+        equal(
+          value(root, "--m3e-nav-item-active-label-text-color"),
+          value(root, "--schemes-on-secondary-container"),
+          "Active navigation label mapping"
+        );
         for (const [foreground, background] of [
           ["--schemes-on-primary", "--schemes-primary"],
           ["--schemes-on-surface", "--schemes-surface"]
@@ -318,16 +317,14 @@ async function main() {
       outer.remove();
     }
   });
-  check("Known case-sensitive M3 reference remains unresolved", () => {
+  check("Active navigation label resolves in root and existing nested theme scopes", () => {
     const { outer } = scopedElements();
     try {
+      const name = "--m3e-nav-item-active-label-text-color";
+      const target = "--schemes-on-secondary-container";
+      assertColor(root, name, value(root, target));
       outer.dataset.ascomTheme = "pulse-dark-default";
-      assert(value(root, "--schemes-secondary"), "Missing lowercase root secondary");
-      assert(value(outer, "--schemes-secondary"), "Missing lowercase nested secondary");
-      equal(value(root, "--schemes-Secondary"), "", "Uppercase root secondary");
-      equal(value(outer, "--schemes-Secondary"), "", "Uppercase nested secondary");
-      equal(value(root, "--m3e-nav-item-active-label-text-color"), "", "Root defective mapping");
-      equal(value(outer, "--m3e-nav-item-active-label-text-color"), "", "Nested defective mapping");
+      assertColor(outer, name, value(outer, target));
     } finally {
       outer.remove();
     }
