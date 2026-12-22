@@ -26,7 +26,7 @@ const ELIGIBILITY_ERRORS = new Map([
     "Publication eligibility failed: hidden or unknown dependency status."]
 ]);
 
-class ValidationError extends Error {}
+export class ValidationError extends Error {}
 
 function fail(message) {
   throw new ValidationError(message);
@@ -130,20 +130,24 @@ function validate(inputs, policy) {
     colors.set(name, color);
   }
   const selectedIds = new Set(allowlist.outputVariableIds);
-  const values = [];
+  const declarations = [];
   for (const name of names) {
     const color = colors.get(name);
     if (!color || !selectedIds.delete(color.variableId)) fail("Allowlist does not match the contract.");
-    values.push(`${name}\t${formatFigmaColor(color.color)}\n`);
+    declarations.push({ name, value: formatFigmaColor(color.color) });
   }
   if (selectedIds.size !== 0) fail("Allowlist does not match the contract.");
-  if (hash(Buffer.from(values.join(""), "utf8")) !== policy.darkValuesSha256) {
+  const values = declarations.map(({ name, value }) => `${name}\t${value}\n`).join("");
+  if (hash(Buffer.from(values, "utf8")) !== policy.darkValuesSha256) {
     fail("Dark values do not match the approved candidate.");
   }
-  return { assessment: "eligibility-only", tokenCount: names.length, themeCount: prepared.eligibility.themeIds.length };
+  return {
+    assessment: { assessment: "eligibility-only", tokenCount: names.length, themeCount: prepared.eligibility.themeIds.length },
+    declarations
+  };
 }
 
-export function validateWebDarkAllowlistBytes(inputs, policy) {
+export function prepareWebDarkAllowlistBytes(inputs, policy) {
   try {
     return validate(inputs, policy);
   } catch (error) {
@@ -152,17 +156,29 @@ export function validateWebDarkAllowlistBytes(inputs, policy) {
   }
 }
 
+export function validateWebDarkAllowlistBytes(inputs, policy) {
+  return prepareWebDarkAllowlistBytes(inputs, policy).assessment;
+}
+
 export function validateRc3WebDarkAllowlistBytes(inputs) {
   return validateWebDarkAllowlistBytes(inputs, RC3_POLICY);
 }
 
-export function validateWebDarkAllowlist({ snapshotPath, configurationPath, contractPath, allowlistPath }, policy) {
-  return validateWebDarkAllowlistBytes({
+function readInputs({ snapshotPath, configurationPath, contractPath, allowlistPath }) {
+  return {
     snapshotBytes: readInput(snapshotPath, "snapshot"),
     configurationBytes: readInput(configurationPath, "configuration"),
     contractBytes: readInput(contractPath, "contract"),
     allowlistBytes: readInput(allowlistPath, "allowlist")
-  }, policy);
+  };
+}
+
+export function prepareWebDarkAllowlist(paths, policy) {
+  return prepareWebDarkAllowlistBytes(readInputs(paths), policy);
+}
+
+export function validateWebDarkAllowlist(paths, policy) {
+  return prepareWebDarkAllowlist(paths, policy).assessment;
 }
 
 export function validateRc3WebDarkAllowlist(paths) {
