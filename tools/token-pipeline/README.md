@@ -295,7 +295,40 @@ The assembler does not inspect unselected source files, authenticate a Git
 revision, verify import dependencies, or establish that selected contents are
 safe to disclose. Approval records must remain separate from the manifest;
 assembly is neither release approval nor publication. No distribution or
-publication workflow is provided.
+publication workflow is provided by the assembler.
+
+## Package a private release
+
+Python 3.9 or later and Node.js are required. The packager reuses the release
+manifest validator above. Supply the manifest digest recorded independently
+when the bundle was reviewed:
+
+```powershell
+python tools\token-pipeline\scripts\package-release.py --source 'C:\private\release-bundle' --output-dir 'C:\private\new-package' --expected-manifest-sha256 '<manifest-sha256>'
+```
+
+The absolute output directory must not exist; its parent must exist, be
+trusted and be outside the source and repository. Use access-controlled
+directories and Windows ACLs, and do not concurrently replace path components.
+The packager rejects links, junctions, unexpected files and directories,
+missing files and incorrect hashes. It creates a sorted ZIP using fixed
+timestamps and permissions and stored (uncompressed) entries, then extracts
+it in an isolated temporary directory and rechecks the manifest, inventory and
+hashes. The output also contains `SHA256SUMS.txt` for the ZIP. Use the same
+Python version for reproducible archive bytes across environments.
+
+Ordinary failures remove the newly created output; cleanup errors are
+reported. Abrupt termination can leave temporary or partial files. The
+manifest digest identifies bytes, not their authenticity or approval. The
+packager derives the validator's allowlist from the supplied manifest; it
+does not replace the independently selected allowlist and review used during
+assembly, nor does it approve or publish a release.
+
+Run the packaging tests separately from the Node test suite:
+
+```powershell
+python -m unittest discover -s tools\token-pipeline\test -p package_release_test.py -v
+```
 
 ## Synthetic cross-platform workflow
 
