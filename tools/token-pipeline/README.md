@@ -186,6 +186,23 @@ eligibility-only, not independent review or release approval. Keep the
 snapshot, configuration and allowlist private; an approved storage location
 has not yet been established.
 
+## Generate RC.3 Web Dark CSS
+
+With the same four approved runtime inputs, the generator validates them and
+writes the filtered stylesheet to standard output only:
+
+```powershell
+node tools\token-pipeline\src\figma\web-dark-css.mjs 'C:\private\snapshot.json' 'C:\private\configuration.json' 'C:\github-repos\pulse-tokens\tools\token-pipeline\contracts\web-dark-rc3.txt' 'C:\private\allowlist.json'
+```
+
+It emits the 326 contract names in sorted order under
+`[data-pulse-figma-mode="dark"]`, using the pinned candidate values. Select
+Dark on the root element after loading the existing Light stylesheet;
+`--neutral-85` remains available from Light. General nested-theme behavior is
+not supported. The command does not modify Light or write a release artifact.
+Its output is a candidate, not publication approval. An approved private
+storage location and release assembly and validation remain necessary.
+
 ## Private candidate package
 
 The programmatic `createPrivateCandidatePackage` API in
