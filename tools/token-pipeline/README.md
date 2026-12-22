@@ -154,6 +154,38 @@ Figma publication flags and a matching digest are not disclosure or release
 approval. Existing private candidate generation is unaffected and does not
 apply this eligibility assessment.
 
+## Validate the RC.3 Web Dark allowlist
+
+When approved private storage is available, supply absolute paths to the
+private snapshot, configuration and snapshot-bound allowlist, plus the
+public 326-name contract:
+
+```powershell
+node tools/token-pipeline/src/figma/web-dark-allowlist.mjs 'C:\private\snapshot.json' 'C:\private\configuration.json' 'C:\github-repos\pulse-tokens\tools\token-pipeline\contracts\web-dark-rc3.txt' 'C:\private\allowlist.json'
+```
+
+The allowlist uses the version 1 format above, with exactly 326 output IDs and
+an empty dependency list. Its pinned SHA-256 is
+`61ed41a41ab25c7dc9588d94f211d699313f23890ca371b4b87500d9bcde6147`.
+Its canonical bytes use two-space JSON indentation, the field order shown
+above, output IDs sorted by code-unit order, LF line endings and a final LF.
+The validator also pins the RC.3 snapshot, configuration and contract hashes,
+checks name-to-ID selection and publication eligibility in all six modes, and
+compares Dark values with the recorded candidate. Its Dark value digest covers
+each sorted contract name, a tab, its formatted value and an LF. The reference
+digest is
+`869b57fbe474ca534e44e1d27343ee2a0fe33d8b5813029d752075b6130a9188`,
+derived from the existing Dark candidate with SHA-256
+`9297154d4ebeb3045b8381f8f5ef2c18fdf9d81997add808c6a06beed7d3e440`.
+
+The original configuration bytes are verified before non-color generation
+flags are omitted for eligibility. Inputs must be regular files at absolute
+paths without links. The command writes no files and reports no private IDs or
+input contents; validation errors are deliberately sanitized. Its result is
+eligibility-only, not independent review or release approval. Keep the
+snapshot, configuration and allowlist private; an approved storage location
+has not yet been established.
+
 ## Private candidate package
 
 The programmatic `createPrivateCandidatePackage` API in
@@ -606,6 +638,11 @@ baseline. The strict parser covers the current CSS subset, not arbitrary CSS.
 The fixture records the active navigation label mapping to
 `var(--schemes-on-secondary-container)`, matching the case-sensitive Light
 snapshot token.
+
+`contracts/web-dark-rc3.txt` freezes the 326 approved Dark override names from
+the RC.2 Light contract, excluding the Light-defined `--neutral-85` fallback.
+The contract test verifies its LF-only bytes and SHA-256; it does not generate
+or release a Dark stylesheet.
 
 ## Browser theme validation
 
