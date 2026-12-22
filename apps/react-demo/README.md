@@ -6,10 +6,11 @@ This template provides a minimal setup to get React working in Vite with HMR and
 
 The demo normally uses workspace colors and M3 mappings. To test an assembled
 release instead, set `PULSE_RC_WEB_DIR` to the absolute path of the `web`
-directory inside the release bundle. From the repository root in PowerShell:
+directory inside the release bundle. Replace the example path below with your
+release's path, then run from the repository root in PowerShell:
 
 ```powershell
-$env:PULSE_RC_WEB_DIR = 'C:\Users\SEJaGu\PulseTokenValidation\pulse-tokens-0.1.0-rc.2-review\web'
+$env:PULSE_RC_WEB_DIR = 'C:\private\pulse-tokens-release\web'
 pnpm --filter react-demo dev
 ```
 
