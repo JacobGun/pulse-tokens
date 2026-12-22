@@ -22,3 +22,45 @@ jobs:
         run: npm run tokens:pipeline:test
       - name: Run exporter contract tests
         run: node --test tools/figma-variable-exporter/test/exporter-contract.test.mjs
+
+  packaging:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '24'
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: '3.12'
+      - name: Run packaging tests
+        run: |
+          python - <<'PY'
+          import sys
+          import unittest
+
+          suite = unittest.defaultTestLoader.discover(
+              "tools/token-pipeline/test", pattern="package_release_test.py"
+          )
+
+          def tests_in(suite):
+              for test in suite:
+                  if isinstance(test, unittest.TestSuite):
+                      yield from tests_in(test)
+                  else:
+                      yield test
+
+          symlink_tests = [
+              test for test in tests_in(suite)
+              if test.id().endswith(".test_rejects_symbolic_link")
+          ]
+          if len(symlink_tests) != 1:
+              sys.exit("Expected exactly one symlink test.")
+          result = unittest.TextTestRunner(verbosity=2).run(suite)
+          if any(test.id() == symlink_tests[0].id() for test, _ in result.skipped):
+              sys.exit("The symlink test must run on Linux.")
+          if not result.wasSuccessful():
+              sys.exit(1)
+          PY
